@@ -3,15 +3,19 @@
 It is built from two parts.
 
 1. A frozen encoder. Florence-2's picture-reading half, which we already have
-   loaded for finding things. It turns a picture into 1,024 numbers that
+   loaded for finding things. It turns a picture into 768 numbers that
    describe what is in it. "Frozen" means we never change it.
 
-2. A tiny scorer that we train: one weight per number plus one offset, 1,025
-   values in all. It learns which of those 1,024 numbers go with stickers we
+2. A tiny scorer that we train: one weight per number plus one offset, 769
+   values in all. It learns which of those 768 numbers go with stickers we
    marked good and which with stickers we marked bad.
 
-Because only the 1,025 values are trained, a few hundred examples and a few
+Because only the 769 values are trained, a few hundred examples and a few
 seconds are enough.
+
+The 768 numbers are the ones Florence-2 hands on to its own text-writing
+half. The browser version of Florence-2 (site/) gives exactly these too, so
+one trained judge works in both places.
 """
 
 from pathlib import Path
@@ -32,16 +36,16 @@ def on_grey(sticker: Image.Image) -> Image.Image:
 
 @torch.no_grad()
 def features(florence, processor, stickers: list[Image.Image], dev: torch.device, batch: int = 4) -> np.ndarray:
-    """1,024 describing numbers for each sticker. Shape: (how many, 1024)."""
+    """768 describing numbers for each sticker. Shape: (how many, 768)."""
     rows = []
     for start in range(0, len(stickers), batch):
         pictures = [on_grey(s) for s in stickers[start : start + batch]]
         pixels = processor.image_processor(images=pictures, return_tensors="pt")["pixel_values"].to(dev)
-        # The encoder gives 1,024 numbers for each cell of a 24 x 24 grid laid
-        # over the picture. Averaging over the grid leaves one set per picture.
-        grid = florence.get_image_features(pixel_values=pixels).last_hidden_state
-        rows.append(grid.mean(dim=(2, 3)).float().cpu().numpy())
-    return np.concatenate(rows) if rows else np.zeros((0, 1024), dtype=np.float32)
+        # The encoder gives 768 numbers for each of 577 patches of the picture.
+        # Averaging over the patches leaves one set of 768 per picture.
+        patches = florence.get_image_features(pixel_values=pixels).pooler_output
+        rows.append(patches.mean(dim=1).float().cpu().numpy())
+    return np.concatenate(rows) if rows else np.zeros((0, 768), dtype=np.float32)
 
 
 class Judge:

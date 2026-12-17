@@ -13,3 +13,6 @@ runs/
 *_stickers/
 
 .DS_Store
+
+# Browser-format models (made by scripts/export_web.py)
+site/models/

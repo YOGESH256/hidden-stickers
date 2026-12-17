@@ -1,7 +1,64 @@
 # Hidden Stickers
 
 Learning project: one photo in, several chat stickers out. The plan is in
-`docs/Hidden Stickers project brief.pdf`.
+`docs/Hidden Stickers project brief.pdf`. Built and trained on a Mac M1.
+
+## Where the project stands (17 December 2026)
+
+The chain that runs today (`pipeline/run.py`, and the page in `web/`):
+
+| Step | What does it | Made by |
+|---|---|---|
+| Find the things in the photo | Florence-2 | ready-made |
+| Cut each thing out | box-aware U-Net (`cutout/train_boxed.py`) | trained here |
+| Judge: keep or drop each sticker | scorer on Florence-2's frozen encoder (`judge/`) | trained here, from 299 hand-labelled stickers |
+| Caption (off by default) | SmolVLM-256M | ready-made |
+| White edge, 512 x 512, WebP under 100 KB | `sticker/make.py` | plain code |
+
+Measured so far, always on photos the model never trained on:
+
+| Model | Result |
+|---|---|
+| Cut-out, box-aware | 0.796 IoU on 1,487 boxed things in 500 COCO photos. Same test: our earlier model with no box 0.579, SAM (ViT-B) 0.777. Measured at 128 pixels against COCO's rough outlines, which hides SAM's sharper edges. |
+| Judge | agrees with the labels 87% of the time on hidden stickers; always answering "good" would get 70% |
+| Our own finder, round 1 | finds 43% of sticker-size things, 62% of its boxes are right. Florence-2 finds 82% on the same photos. |
+
+### What is being worked on
+
+The goal is a version in which every model is our own and which is light
+enough to run in a phone's browser (Florence-2 is a 340 MB download; our
+models are about 16 MB each).
+
+1. **Our own finder** (`finder/own.py`, `finder/train_own.py`). The same U-Net,
+   taught to mark the centre, size and kind of every thing on a 56 x 56 grid
+   (the CenterNet method, "Objects as Points", 2019). Round 1 learned from
+   4,065 COCO photos and memorised them: its score on held-back photos stopped
+   near 42% while its error on the training photos kept falling.
+2. **Round 2, running now.** 5,000 more COCO photos, chosen for having two or
+   more things in them (`--fetch 5000`), trained together with the first set.
+3. **Distillation, labelling now** (`finder/teach.py`). Florence-2 boxes our
+   training photos and its boxes are saved as extra lessons. COCO has 80 kinds
+   of thing and no faces; Florence-2 also boxes faces, clothes and odd
+   objects. A third training round will add those.
+4. **Browser version, not built yet.** `scripts/export_web.py` already converts
+   our models to ONNX. Stored in 16 bits a model is 15.7 MB (Cloudflare Pages
+   accepts files up to 25 MB) and scores the same on the cut-out exam
+   (0.7956 in 32 and in 16 bits). Still to do: a judge that does not need
+   Florence-2's encoder (using our own encoder it reaches 80 to 82%), the page
+   itself, and tests on real phones.
+
+### Known limits
+
+- Our finder is clearly weaker than Florence-2, most of all in crowded photos
+  (misses people, one box around two of them). More data is the cure.
+- Where one person is in front of another, a sticker can carry the wrong hand
+  or a clipped head.
+- Captions from the small caption model are plain, so they are off by default.
+- iPhone browsers cannot save WebP from a web page; this matters for the
+  browser version.
+- Not yet tested: sending a sticker through WhatsApp.
+
+The milestones below are in the order they were built.
 
 ## Milestone 1: the cut-out model
 
@@ -88,8 +145,8 @@ licences (https://cocodataset.org).
 
 ## Milestone 4: the judge
 
-A tiny scorer on top of Florence-2's frozen picture encoder, trained from
-stickers a person marked good or bad.
+A tiny scorer (769 numbers) on top of Florence-2's frozen picture encoder,
+trained from stickers a person marked good or bad.
 
 ```sh
 uv run python -m judge.collect      # make a few hundred candidate stickers to label
@@ -114,7 +171,34 @@ on the name Florence-2 gave the thing.
 uv run python -m web.app            # open http://localhost:8000, drop a photo in
 ```
 
-Runs only on this computer; photos are not sent anywhere.
+Runs only on this computer; photos are not sent anywhere. The page itself is
+`web/page.html`: the photo with the finder's boxes on the left, the stickers
+on the right, each numbered to match its box.
+
+## Milestone 7: our own finder (in progress)
+
+```sh
+uv run python -m finder.train_own --prepare                            # shrink the COCO photos, once
+uv run python -m finder.train_own --start-from runs/mix_128/best.pt    # round 1: 60 passes, about 3 minutes each
+uv run python -m finder.exam_own --florence 150                        # ours next to Florence-2
+
+uv run python -m finder.train_own --fetch 5000                         # round 2: 5,000 more photos, 0.8 GB
+uv run python -m finder.train_own --carry-on runs/finder_224/best.pt --out runs/finder_224_more --epochs 30 --lr 5e-4
+
+uv run python -m finder.teach train                                    # Florence-2's boxes as lessons (distillation)
+uv run python -m finder.own party.jpg                                  # draw what our finder sees
+uv run python -m pipeline.run party.jpg --own-finder                   # the whole chain with our finder
+```
+
+`--fetch` needs `annotations/instances_train2017.json` from the outlines zip
+unpacked into `data/coco/`.
+
+## Milestone 8: models for the browser (started)
+
+```sh
+uv sync --extra web
+uv run python scripts/export_web.py      # writes site/models/*.onnx, 32-bit and 16-bit, and compares their scores
+```
 
 `scripts/bench_unet.py` times training steps on this machine without any data.
 

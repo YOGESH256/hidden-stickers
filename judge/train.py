@@ -4,7 +4,7 @@
 
 Steps:
 1. Read data/judge/labels.csv (made by judge/label.py).
-2. Turn every labelled sticker into 1,024 numbers with the frozen encoder.
+2. Turn every labelled sticker into 768 numbers with the frozen encoder.
    This is the slow part and is saved, so it runs once per sticker.
 3. Check how well a scorer learns: hide a fifth of the stickers, train on the
    rest, test on the hidden fifth, and repeat until every sticker has been
@@ -25,14 +25,14 @@ from .collect import FOLDER, ITEMS
 from .label import read_labels
 from .model import Judge, features
 
-FEATURES = FOLDER / "features.npz"  # sticker id -> its 1,024 numbers
+FEATURES = FOLDER / "features_768.npz"  # sticker id -> its 768 numbers
 OUT = data.ROOT / "runs" / "judge" / "judge.pt"
 FOLDS = 5
 PULLS = (0.001, 0.01, 0.1)  # how hard the weights are pulled towards zero; the best is picked
 
 
 def all_features(names: list[str]) -> np.ndarray:
-    """The 1,024 numbers for each named sticker, computing only the missing ones."""
+    """The 768 numbers for each named sticker, computing only the missing ones."""
     known = dict(np.load(FEATURES)) if FEATURES.exists() else {}
     missing = [name for name in names if name not in known]
     if missing:

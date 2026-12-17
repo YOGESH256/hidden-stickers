@@ -1,0 +1,359 @@
+"""Teach our own finder from COCO (see finder/own.py for what it learns).
+
+    python -m finder.train_own --prepare          # shrink the photos, once
+    python -m finder.train_own --start-from runs/mix_128/best.pt
+
+More photos, when the finder has memorised the ones it has:
+
+    python -m finder.train_own --fetch 5000       # download 5,000 more COCO photos and shrink them
+    python -m finder.train_own --carry-on runs/finder_224/best.pt --out runs/finder_224_more --epochs 30 --lr 5e-4
+
+One training example is a photo and the list of boxes COCO's annotators drew
+on it. From the boxes a target grid is made: a bright dot at each thing's
+centre, and at that dot the thing's width, height and kind.
+
+Only things big enough to become a sticker are used (at least 1% of the
+photo). The finder is not asked to spot a fork on a far table.
+
+The loss has three parts, as in CenterNet:
+  centre   every cell: were you right about "a thing is centred here"?
+           Cells right next to a true centre are forgiven for saying yes.
+  size     only at true centres: how far off are width and height?
+  kind     only at true centres: did you name the right kind?
+"""
+
+import argparse
+import csv
+import json
+import math
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+from PIL import Image
+
+from cutout import boxed, data
+from cutout.model import count_parameters
+
+from . import own
+
+STORE = 256  # photos are kept at this size; a random part is cut out and shrunk to own.SIZE
+MOST = 24  # boxes kept per photo (the biggest)
+MIN_SHARE = 0.01  # a thing must cover at least this share of the photo
+MIN_SIDE = 0.06  # ... and at least this share of the photo's width and of its height
+HELD_BACK = 0.05
+
+
+MORE = boxed.COCO / "train2017"  # extra photos fetched one by one from COCO's big training set
+MORE_LIST = boxed.COCO / "more_list.json"
+
+
+def things_in(notes: dict) -> tuple[dict[int, dict], dict[int, list[tuple]]]:
+    """From a COCO outlines file: its photos, and for each photo the things big enough to matter."""
+    kind_of = {c["id"]: n for n, c in enumerate(sorted(notes["categories"], key=lambda c: c["id"]))}
+    photos = {p["id"]: p for p in notes["images"]}
+    boxes: dict[int, list[tuple]] = {}
+    for note in notes["annotations"]:
+        photo = photos[note["image_id"]]
+        x, y, w, h = note["bbox"]
+        w, h = w / photo["width"], h / photo["height"]
+        if note["iscrowd"] or w * h < MIN_SHARE or min(w, h) < MIN_SIDE:
+            continue
+        boxes.setdefault(photo["id"], []).append((x / photo["width"] + w / 2, y / photo["height"] + h / 2, w, h, kind_of[note["category_id"]]))
+    return photos, boxes
+
+
+def fetch(count: int, seed: int = 0) -> None:
+    """Pick `count` photos from COCO's big training set, download them and shrink them.
+
+    Only photos with two or more sticker-size things are picked: photos with
+    several things in them are where the finder is weakest. The boxes for
+    these photos are in the outlines file we already have; only the photos
+    themselves are downloaded, one file each.
+    """
+    import subprocess
+
+    with (boxed.COCO / "annotations" / "instances_train2017.json").open() as f:
+        photos, boxes = things_in(json.load(f))
+    busy = sorted(photo_id for photo_id, found in boxes.items() if len(found) >= 2)
+    already = {item["file"] for item in json.loads(MORE_LIST.read_text())} if MORE_LIST.exists() else set()
+    fresh = [photo_id for photo_id in busy if photos[photo_id]["file_name"] not in already]
+    picks = [fresh[i] for i in np.random.default_rng(seed).permutation(len(fresh))[:count]]
+    print(f"{len(busy)} photos in the big set have 2 or more sticker-size things; taking {len(picks)} new ones")
+    MORE.mkdir(parents=True, exist_ok=True)
+    names = [photos[photo_id]["file_name"] for photo_id in picks]
+    wanted = [name for name in names if not (MORE / name).exists()]
+    if wanted:
+        config = "\n".join(f'url = "http://images.cocodataset.org/train2017/{name}"\noutput = "{MORE / name}"' for name in wanted)
+        subprocess.run(["curl", "--silent", "--fail", "--retry", "5", "--parallel", "--parallel-max", "16", "--config", "-"], input=config.encode(), check=False)
+    listed = json.loads(MORE_LIST.read_text()) if MORE_LIST.exists() else []
+    missing = 0
+    for photo_id, name in zip(picks, names):
+        try:
+            with Image.open(MORE / name) as im:
+                im.verify()
+        except (OSError, SyntaxError):
+            missing += 1  # failed or broken download: leave this photo out
+            (MORE / name).unlink(missing_ok=True)
+            continue
+        listed.append({"file": name, "boxes": sorted(boxes[photo_id], key=lambda b: b[2] * b[3], reverse=True)[:MOST]})
+    MORE_LIST.write_text(json.dumps(listed))
+    print(f"downloaded {len(names) - missing} photos ({missing} failed); {len(listed)} extra photos in all")
+    shrink("more", listed, MORE)
+
+
+def shrink(split: str, listed: list[dict], folder: Path) -> None:
+    """Save photos at STORE x STORE with their boxes, as two arrays."""
+    photo_path, box_path = paths(split)
+    photos = np.zeros((len(listed), STORE, STORE, 3), dtype=np.uint8)
+    boxes = np.full((len(listed), MOST, 5), -1, dtype=np.float32)  # -1 marks "no box in this slot"
+    for n, item in enumerate(listed):
+        with Image.open(folder / item["file"]) as im:
+            photos[n] = np.asarray(im.convert("RGB").resize((STORE, STORE), Image.Resampling.BILINEAR))
+        boxes[n, : len(item["boxes"])] = item["boxes"]
+    np.save(photo_path, photos)
+    np.save(box_path, boxes)
+    count = int((boxes[..., 4] >= 0).sum())
+    print(f"{split}: {len(listed)} photos, {count} things ({count / len(listed):.1f} per photo)")
+
+
+def listing() -> dict[str, list[dict]]:
+    """For "train" and "exam": [{"file", "boxes": [(cx, cy, w, h, kind), ...]}], boxes as shares of the photo.
+
+    The exam photos are the same 500 that cutout/boxed.py set aside.
+    """
+    with (boxed.COCO / boxed.OUTLINES).open() as f:
+        photos, boxes = things_in(json.load(f))
+    exam_files = {item["file"] for item in json.loads((data.CACHE / "boxed_exam_list.json").read_text())}
+    split: dict[str, list[dict]] = {"train": [], "exam": []}
+    for photo_id in sorted(boxes):
+        biggest = sorted(boxes[photo_id], key=lambda b: b[2] * b[3], reverse=True)[:MOST]
+        name = photos[photo_id]["file_name"]
+        split["exam" if name in exam_files else "train"].append({"file": name, "boxes": biggest})
+    return split
+
+
+def paths(split: str) -> tuple[Path, Path]:
+    return data.CACHE / f"finder_{split}_{STORE}_photos.npy", data.CACHE / f"finder_{split}_boxes.npy"
+
+
+def prepare() -> None:
+    for split, listed in listing().items():
+        shrink(split, listed, boxed.COCO / "val2017")
+
+
+def load(split: str) -> tuple[np.ndarray, np.ndarray]:
+    photo_path, box_path = paths(split)
+    return np.load(photo_path, mmap_mode="r"), np.load(box_path)
+
+
+def vary(photos: np.ndarray, boxes: np.ndarray, rng: np.random.Generator) -> tuple[torch.Tensor, np.ndarray]:
+    """Free extra variety for one batch: cut out a random part of each photo, mirror half of them.
+
+    The boxes are moved to match. A thing whose centre falls outside the cut
+    is dropped; one that is cut through is clipped to what is still visible.
+    Returns the pictures (ready for the model, on the processor) and the boxes.
+    """
+    pictures, boxes = [], boxes.copy()
+    for n in range(len(photos)):
+        w, h = rng.uniform(0.65, 1.0, size=2)
+        left, top = rng.uniform(0, 1 - w), rng.uniform(0, 1 - h)
+        flip = rng.random() < 0.5
+        x0, y0, x1, y1 = round(left * STORE), round(top * STORE), round((left + w) * STORE), round((top + h) * STORE)
+        part = torch.from_numpy(np.ascontiguousarray(photos[n, y0:y1, x0:x1])).permute(2, 0, 1)[None].float()
+        part = F.interpolate(part, size=(own.SIZE, own.SIZE), mode="bilinear", align_corners=False)
+        pictures.append(part.flip(-1) if flip else part)
+        b = boxes[n]
+        l, r = (b[:, 0] - b[:, 2] / 2 - left) / w, (b[:, 0] + b[:, 2] / 2 - left) / w
+        t, bottom = (b[:, 1] - b[:, 3] / 2 - top) / h, (b[:, 1] + b[:, 3] / 2 - top) / h
+        cx, cy = (l + r) / 2, (t + bottom) / 2
+        l, r, t, bottom = l.clip(0, 1), r.clip(0, 1), t.clip(0, 1), bottom.clip(0, 1)
+        keep = (b[:, 4] >= 0) & (cx > 0) & (cx < 1) & (cy > 0) & (cy < 1) & (r - l > MIN_SIDE) & (bottom - t > MIN_SIDE)
+        new_cx = (l + r) / 2
+        b[:, 0] = 1 - new_cx if flip else new_cx
+        b[:, 1], b[:, 2], b[:, 3] = (t + bottom) / 2, r - l, bottom - t
+        b[~keep, 4] = -1
+    x = torch.cat(pictures)
+    return ((x / 255 - 0.5) / 0.25), boxes  # same scaling as cutout.data.to_model_input
+
+
+def targets(boxes: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
+    """Boxes -> (bright-dot grid, list of true centres).
+
+    The grid is 1.0 at each thing's centre cell and fades around it, more
+    slowly for bigger things: nearly-right cells are punished less.
+    """
+    grid = own.GRID
+    ys, xs = np.mgrid[0:grid, 0:grid]
+    heat = np.zeros((len(boxes), grid, grid), dtype=np.float32)
+    centres = []  # (photo number, cell y, cell x, width, height, kind)
+    for n in range(len(boxes)):
+        for cx, cy, w, h, kind in boxes[n][boxes[n][:, 4] >= 0].tolist():
+            x, y = min(grid - 1, int(cx * grid)), min(grid - 1, int(cy * grid))
+            spread = max(0.8, min(w, h) * grid / 6)
+            heat[n] = np.maximum(heat[n], np.exp(-((xs - x) ** 2 + (ys - y) ** 2) / (2 * spread**2)))
+            heat[n, y, x] = 1.0
+            centres.append((n, y, x, w, h, int(kind)))
+    return torch.from_numpy(heat), torch.tensor(centres, dtype=torch.float32).reshape(-1, 6)
+
+
+def loss_fn(answer: torch.Tensor, heat: torch.Tensor, centres: torch.Tensor) -> tuple[torch.Tensor, dict[str, float]]:
+    sure = answer[:, 0].sigmoid().clamp(1e-4, 1 - 1e-4)
+    at_centre = heat == 1
+    hit = -((1 - sure) ** 2 * sure.log())[at_centre].sum()
+    miss = -((1 - heat) ** 4 * sure**2 * (1 - sure).log())[~at_centre].sum()
+    n_things = max(1, len(centres))
+    centre = (hit + miss) / n_things
+    if len(centres):
+        n, y, x = centres[:, 0].long(), centres[:, 1].long(), centres[:, 2].long()
+        size = F.l1_loss(answer[n, 1:3, y, x].sigmoid(), centres[:, 3:5])
+        kind = F.cross_entropy(answer[n, 3:, y, x], centres[:, 5].long())
+    else:
+        size = kind = answer.sum() * 0
+    total = centre + 5 * size + 0.5 * kind
+    return total, {"centre": centre.item(), "size": size.item(), "kind": kind.item()}
+
+
+def overlap(a: tuple, b: tuple) -> float:
+    shared = max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    together = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - shared
+    return shared / together if together > 0 else 0.0
+
+
+@torch.no_grad()
+def score(model, photos: np.ndarray, boxes: np.ndarray, picks: np.ndarray, dev: torch.device) -> dict[str, float]:
+    """How well things are found, counting a box as right when it overlaps a true box by half or more.
+
+    found      share of true things that got a right box
+    right      share of the model's boxes that are right
+    per photo  how many boxes it proposes per photo
+    """
+    model.eval()
+    things = found = proposed = right = 0
+    for start in range(0, len(picks), 32):
+        ids = np.sort(picks[start : start + 32])
+        x = data.to_model_input(torch.from_numpy(np.ascontiguousarray(photos[ids])).to(dev))
+        x = F.interpolate(x, size=(own.SIZE, own.SIZE), mode="bilinear", align_corners=False)
+        for guesses, truth in zip(own.read_boxes(model(x)), boxes[ids]):
+            true_boxes = [(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2) for cx, cy, w, h, kind in truth if kind >= 0]
+            guess_boxes = [g["box"] for g in guesses]
+            things += len(true_boxes)
+            proposed += len(guess_boxes)
+            found += sum(any(overlap(t, g) >= 0.5 for g in guess_boxes) for t in true_boxes)
+            right += sum(any(overlap(t, g) >= 0.5 for t in true_boxes) for g in guess_boxes)
+    return {"found": found / max(things, 1), "right": right / max(proposed, 1), "per photo": proposed / max(len(picks), 1)}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Train our own finder")
+    parser.add_argument("--prepare", action="store_true", help="shrink the COCO photos and stop")
+    parser.add_argument("--fetch", type=int, default=0, help="download this many more COCO photos, shrink them and stop")
+    parser.add_argument("--carry-on", type=Path, default=None, help="one of our finders, to keep training it")
+    parser.add_argument("--epochs", type=int, default=30)
+    parser.add_argument("--batch", type=int, default=16)
+    parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--start-from", type=Path, default=None, help="one of our cut-out models, to borrow what it has learned")
+    parser.add_argument("--limit", type=int, default=None, help="use only this many photos (quick trial)")
+    parser.add_argument("--out", type=Path, default=own.DEFAULT.parent)
+    args = parser.parse_args()
+    if args.prepare:
+        prepare()
+        return
+    if args.fetch:
+        fetch(args.fetch, args.seed)
+        return
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    torch.manual_seed(args.seed)
+    rng = np.random.default_rng(args.seed)
+    dev = data.device()
+    photos, boxes = load("train")
+    order = np.random.default_rng(args.seed).permutation(len(photos))
+    n_held = max(1, int(len(order) * HELD_BACK))
+    held, train = order[:n_held], order[n_held:]  # the held-back photos stay the same when more are added
+    if paths("more")[0].exists():
+        more_photos, more_boxes = load("more")
+        train = np.concatenate([train, len(photos) + np.arange(len(more_photos))])
+        photos, boxes = np.concatenate([photos, more_photos]), np.concatenate([boxes, more_boxes])
+        print(f"using {len(more_photos)} extra photos")
+    if args.limit:
+        train = rng.permutation(train)[: args.limit]
+
+    model = own.Finder()
+    if args.start_from:
+        # The finder's U-Net part has the same layers as the cut-out model, so
+        # all of that model's numbers fit. Only the finder's own last layer starts fresh.
+        saved = torch.load(args.start_from, map_location="cpu", weights_only=True)["model"]
+        model.net.load_state_dict(saved)
+        print(f"borrowed the cut-out model's layers from {args.start_from}")
+    if args.carry_on:
+        model.load_state_dict(torch.load(args.carry_on, map_location="cpu", weights_only=True)["model"])
+        print(f"carrying on from {args.carry_on}")
+    else:
+        # A fresh finder starts out saying "no thing here" almost everywhere, which is nearly always true.
+        torch.nn.init.constant_(model.head.bias[0], -2.2)
+    model.to(dev)
+    optimiser = torch.optim.Adam(model.parameters(), lr=args.lr)
+    steps_per_epoch = math.ceil(len(train) / args.batch)
+    schedule = torch.optim.lr_scheduler.OneCycleLR(optimiser, max_lr=args.lr, total_steps=args.epochs * steps_per_epoch, pct_start=0.1)
+    print(
+        f"device {dev} | {count_parameters(model) / 1e6:.2f}M parameters | {len(train)} photos to learn from, {n_held} held back | "
+        f"{own.SIZE} px, {own.GRID} x {own.GRID} grid | {steps_per_epoch} steps per pass",
+        flush=True,
+    )
+
+    log_path = args.out / "log.csv"
+    with log_path.open("w", newline="") as fh:
+        csv.writer(fh).writerow(["epoch", "loss", "found", "right", "per_photo", "seconds"])
+    best = -1.0
+    for epoch in range(1, args.epochs + 1):
+        model.train()
+        started = time.perf_counter()
+        shuffled = train[rng.permutation(len(train))]
+        sums = {"total": 0.0, "centre": 0.0, "size": 0.0, "kind": 0.0}
+        for step in range(steps_per_epoch):
+            ids = np.sort(shuffled[step * args.batch : (step + 1) * args.batch])
+            x, b = vary(photos[ids], boxes[ids], rng)
+            heat, centres = targets(b)
+            optimiser.zero_grad(set_to_none=True)
+            loss, parts = loss_fn(model(x.to(dev)), heat.to(dev), centres.to(dev))
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 10.0)
+            optimiser.step()
+            schedule.step()
+            sums["total"] += loss.item()
+            for key, value in parts.items():
+                sums[key] += value
+            if (step + 1) % 100 == 0:
+                done = (step + 1) / steps_per_epoch
+                spent = time.perf_counter() - started
+                print(f"  pass {epoch}: {done:.0%} done, {spent / done * (1 - done) / 60:.0f} min left in this pass", flush=True)
+
+        val = score(model, photos, boxes, held, dev)
+        seconds = time.perf_counter() - started
+        means = {k: v / steps_per_epoch for k, v in sums.items()}
+        # One number to pick the best pass by: both finding things and not inventing them matter.
+        both = 2 * val["found"] * val["right"] / max(val["found"] + val["right"], 1e-9)
+        state = {"model": model.state_dict(), "size": own.SIZE, "epoch": epoch, "val": both}
+        torch.save(state, args.out / "last.pt")
+        marker = ""
+        if both > best:
+            best = both
+            torch.save(state, args.out / "best.pt")
+            marker = "  saved"
+        print(
+            f"epoch {epoch:>2}/{args.epochs}  loss {means['total']:.3f} (centre {means['centre']:.2f}, size {means['size']:.3f}, kind {means['kind']:.2f})  "
+            f"found {val['found']:.0%} of things, {val['right']:.0%} of its boxes right, {val['per photo']:.1f} boxes per photo  "
+            f"{seconds / 60:.1f} min{marker}",
+            flush=True,
+        )
+        with log_path.open("a", newline="") as fh:
+            csv.writer(fh).writerow([epoch, f"{means['total']:.4f}", f"{val['found']:.4f}", f"{val['right']:.4f}", f"{val['per photo']:.2f}", f"{seconds:.1f}"])
+    print(f"best pass saved -> {args.out / 'best.pt'}")
+
+
+if __name__ == "__main__":
+    main()

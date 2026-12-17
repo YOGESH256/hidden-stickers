@@ -67,6 +67,7 @@ class Models:
     cutter: Any = None  # our own U-Net: does the cutting
     tracer: Any = None  # shape.trace.Tracer (SAM): cuts instead when present, ours as its backup
     size: int = 0  # the photo size our U-Net was trained at
+    own_finder: Any = None  # finder.own.Finder: finds things instead of Florence-2 when present
     judge: Any = None  # judge.model.Judge, when one has been trained
     captioner: Any = None  # caption.write.Captioner, when captions are on
 
@@ -200,7 +201,12 @@ def ground(cut: Image.Image, room: tuple[int, int, int, int], photo_size: tuple[
 
 def candidates(photo: Image.Image, models: Models, say=print) -> list[Candidate]:
     """Steps 1 to 3: every thing found in the photo, cut out, as a plain sticker."""
-    found = finder.find(models.florence, models.processor, photo, TASK, models.dev)
+    if models.own_finder is not None:
+        from finder import own
+
+        found = own.find(models.own_finder, photo, models.dev)
+    else:
+        found = finder.find(models.florence, models.processor, photo, TASK, models.dev)
     regions = filter_regions(found, photo.width, photo.height)
     say(f"found {len(found)} things, kept {len(regions)} after filtering")
     results = []
@@ -301,6 +307,7 @@ def main() -> None:
     parser.add_argument("photo", type=Path)
     parser.add_argument("--out-dir", type=Path, default=None, help="default: <photo name>_stickers next to the photo")
     parser.add_argument("--sam", action="store_true", help="cut out with ready-made SAM instead of our own model")
+    parser.add_argument("--own-finder", action="store_true", help="find things with our own finder instead of Florence-2")
     parser.add_argument("--model", type=Path, default=CUTTER, help="which of our trained cut-out models to use")
     parser.add_argument("--captions", action="store_true", help="write a short caption under each sticker")
     parser.add_argument("--keep-all", action="store_true", help="keep stickers the judge would drop")
@@ -314,6 +321,10 @@ def main() -> None:
 
     started = time.perf_counter()
     models = load_models(args.model, captions=args.captions, sam=args.sam)
+    if args.own_finder:
+        from finder import own
+
+        models.own_finder = own.load(own.DEFAULT, models.dev)
     print(f"models ready in {time.perf_counter() - started:.1f}s  (judge: {'yes' if models.judge else 'not trained yet'})")
 
     started = time.perf_counter()
