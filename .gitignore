@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Datasets, downloads and prepared arrays (many GB; see README for how to get them)
+data/
+
+# Trained models, logs and test output (rebuild with the commands in README)
+runs/
+
+# Stickers made next to a photo
+*_stickers/
+
+.DS_Store

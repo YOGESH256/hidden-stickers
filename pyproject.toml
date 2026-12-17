@@ -1,0 +1,14 @@
+[project]
+name = "hidden-stickers"
+version = "0.1.0"
+description = "Learning project: turn one photo into several chat stickers"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch>=2.15",
+    "numpy>=2.0",
+    "pillow>=11.0",
+    "transformers>=5.27.1",
+]
+
+[tool.uv]
+package = false
