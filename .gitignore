@@ -16,3 +16,9 @@ runs/
 
 # Browser-format models (made by scripts/export_web.py)
 site/models/
+
+# The browser runtime (copied from the onnxruntime-web package, see README)
+site/ort/
+
+# Cloudflare deploy tool: local cache with account details
+.wrangler/

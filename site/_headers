@@ -1,0 +1,11 @@
+# Lets the browser use several processor cores for the models.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
+# Model and runtime files never change under the same address (the page asks
+# for them with a version number), so browsers may keep them for a year.
+/models/*
+  Cache-Control: public, max-age=31536000, immutable
+/ort/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -3,6 +3,8 @@
 Learning project: one photo in, several chat stickers out. The plan is in
 `docs/Hidden Stickers project brief.pdf`. Built and trained on a Mac M1.
 
+Live browser version, our own models only: https://hidden-stickers.pages.dev
+
 ## Where the project stands (17 December 2026)
 
 The chain that runs today (`pipeline/run.py`, and the page in `web/`):
@@ -21,7 +23,9 @@ Measured so far, always on photos the model never trained on:
 |---|---|
 | Cut-out, box-aware | 0.796 IoU on 1,487 boxed things in 500 COCO photos. Same test: our earlier model with no box 0.579, SAM (ViT-B) 0.777. Measured at 128 pixels against COCO's rough outlines, which hides SAM's sharper edges. |
 | Judge | agrees with the labels 87% of the time on hidden stickers; always answering "good" would get 70% |
-| Our own finder, round 1 | finds 43% of sticker-size things, 62% of its boxes are right. Florence-2 finds 82% on the same photos. |
+| Our own finder, round 1 (4,065 photos) | finds 43% of sticker-size things, 62% of its boxes are right |
+| Our own finder, round 2 (9,065 photos) | finds 47%, 64% of its boxes right. Florence-2 finds 82% on the same kind of photos. |
+| Judge on our own encoder (browser version) | agrees with the labels 80% of the time |
 
 ### What is being worked on
 
@@ -32,20 +36,17 @@ models are about 16 MB each).
 1. **Our own finder** (`finder/own.py`, `finder/train_own.py`). The same U-Net,
    taught to mark the centre, size and kind of every thing on a 56 x 56 grid
    (the CenterNet method, "Objects as Points", 2019). Round 1 learned from
-   4,065 COCO photos and memorised them: its score on held-back photos stopped
-   near 42% while its error on the training photos kept falling.
-2. **Round 2, running now.** 5,000 more COCO photos, chosen for having two or
-   more things in them (`--fetch 5000`), trained together with the first set.
-3. **Distillation, labelling now** (`finder/teach.py`). Florence-2 boxes our
-   training photos and its boxes are saved as extra lessons. COCO has 80 kinds
-   of thing and no faces; Florence-2 also boxes faces, clothes and odd
-   objects. A third training round will add those.
-4. **Browser version, not built yet.** `scripts/export_web.py` already converts
-   our models to ONNX. Stored in 16 bits a model is 15.7 MB (Cloudflare Pages
-   accepts files up to 25 MB) and scores the same on the cut-out exam
-   (0.7956 in 32 and in 16 bits). Still to do: a judge that does not need
-   Florence-2's encoder (using our own encoder it reaches 80 to 82%), the page
-   itself, and tests on real phones.
+   4,065 COCO photos and memorised them. Round 2 added 5,000 photos chosen for
+   having two or more things in them, which helped most on crowded photos.
+2. **Browser version, released** (`site/`, Milestone 8). Finder, cut-out model
+   and judge run in the visitor's browser. Tested in Chrome on the M1; not yet
+   tested on phones, in Safari, or for sending a sticker through WhatsApp.
+3. **Next: the judge.** It was trained on stickers made from Florence-2's
+   boxes and lets through bad ones made from our finder's looser boxes.
+   Labelling stickers from the current chain is the fix.
+4. **Next: distillation** (`finder/teach.py`). Florence-2 has boxed the first
+   4,278 training photos (44,415 boxes, 851 faces). A third training round
+   will add those, mainly to bring back face stickers.
 
 ### Known limits
 
@@ -193,13 +194,30 @@ uv run python -m pipeline.run party.jpg --own-finder                   # the who
 `--fetch` needs `annotations/instances_train2017.json` from the outlines zip
 unpacked into `data/coco/`.
 
-## Milestone 8: models for the browser (started)
+## Milestone 8: the browser version (`site/`)
+
+Everything runs in the visitor's browser with our own three models: no
+Florence-2, no server, and photos never leave the device. `site/app.js` is the
+same chain as `pipeline/run.py`, written in JavaScript; the models are run by
+ONNX Runtime Web.
 
 ```sh
 uv sync --extra web
-uv run python scripts/export_web.py      # writes site/models/*.onnx, 32-bit and 16-bit, and compares their scores
+uv run python -m judge.own               # the judge that reads through our cut-out model's encoder
+uv run python scripts/export_web.py      # writes site/models/: finder.onnx, cutter.onnx, judge.json, kinds.json
+
+# the browser runtime (MIT licence), three files into site/ort/
+npm pack onnxruntime-web@1.31.1 && tar -xzf onnxruntime-web-1.31.1.tgz
+mkdir -p site/ort && cp package/dist/ort.wasm.min.js package/dist/ort-wasm-simd-threaded.mjs package/dist/ort-wasm-simd-threaded.wasm site/ort/
+
+uv run python scripts/serve_site.py      # try it at http://localhost:8010
+npx wrangler pages deploy site --project-name hidden-stickers   # Cloudflare Pages
 ```
 
-`scripts/bench_unet.py` times training steps on this machine without any data.
+A visitor's first photo downloads about 46 MB once: finder 15.4, cut-out
+model 15.7 (both stored in 16 bits, checked to give the same exam score as
+32 bits) and the runtime 14.8. Measured in Chrome on the M1: 4 to 8 seconds
+per photo.
 
-The pet dataset is licensed CC BY-SA 4.0 (https://www.robots.ox.ac.uk/~vgg/data/pets/).
+`site/_headers` lets the browser use several processor cores. Safari cannot
+write WebP from a page, so there the stickers are saved as PNG.
