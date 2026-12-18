@@ -54,7 +54,16 @@ KINDS = KINDS + ["face", "thing"]
 OUTPUTS = 3 + COCO  # rounds 1 and 2: centre, width, height, then one per COCO kind
 OUTPUTS_EXTRA = OUTPUTS + 2  # round 3: also "a face is centred here" and "some other thing is centred here"
 PASS_MARK = 0.3
-DEFAULT = data.ROOT / "runs" / "finder_224" / "best.pt"
+# "Generous" finding: speak up when less sure, and look at the photo more than
+# once. Finds far more (and more junk), so it needs a judge behind it.
+GENEROUS_MARK = 0.2
+WHOLE = (0.0, 0.0, 1.0, 1.0)
+PIECES = [(x, y, x + 0.6, y + 0.6) for y in (0.0, 0.4) for x in (0.0, 0.4)]  # four overlapping pieces, each 60% wide and tall
+EDGE = 0.02  # a box this close to a piece's inside edge is taken as cut through
+SAME = 0.5  # two boxes of one sort overlapping this much are the same thing
+# The newest finder that has been trained: round 3 (with faces), else round 1.
+FACES = data.ROOT / "runs" / "finder_224_faces" / "best.pt"
+DEFAULT = FACES if FACES.exists() else data.ROOT / "runs" / "finder_224" / "best.pt"
 
 
 class Finder(nn.Module):
@@ -111,20 +120,57 @@ def load(path: Path, dev: torch.device) -> Finder:
     return model.to(dev).eval()
 
 
+def sort_of(kind: int) -> str:
+    return "face" if kind == FACE else "thing" if kind == THING else "coco"
+
+
+def shared(a: tuple, b: tuple) -> float:
+    """How much two boxes cover the same ground: 0.0 (apart) to 1.0 (identical)."""
+    w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    both = max(w, 0.0) * max(h, 0.0)
+    together = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - both
+    return both / together if together > 0 else 0.0
+
+
 @torch.no_grad()
-def find(model: Finder, image: Image.Image, dev: torch.device, pass_mark: float = PASS_MARK) -> list[dict]:
+def find(model: Finder, image: Image.Image, dev: torch.device, pass_mark: float = PASS_MARK, pieces: bool = False) -> list[dict]:
     """Things in `image`, in the same form finder/find.py gives:
-    [{"box": (left, top, right, bottom) in pixels, "label": "person"}], plus "sure"."""
-    small = np.asarray(image.convert("RGB").resize((SIZE, SIZE), Image.Resampling.BILINEAR))
-    x = data.to_model_input(torch.from_numpy(small.copy()).unsqueeze(0).to(dev))
-    found = read_boxes(model(x), pass_mark)[0]
+    [{"box": (left, top, right, bottom) in pixels, "label": "person"}], plus "sure".
+
+    With `pieces` the finder also looks at four zoomed-in pieces of the photo.
+    The model only ever sees 224 pixels, so a small thing in the whole photo
+    is a blur; in a piece it is nearly twice as big. The whole photo is still
+    looked at, for the big things a piece would cut through.
+    """
+    image = image.convert("RGB")
+    views = [WHOLE] + (PIECES if pieces else [])
+    crops = [
+        np.asarray(image.crop((round(l * image.width), round(t * image.height), round(r * image.width), round(b * image.height))).resize((SIZE, SIZE), Image.Resampling.BILINEAR))
+        for l, t, r, b in views
+    ]
+    x = data.to_model_input(torch.from_numpy(np.stack(crops)).to(dev))
+    found = []
+    for (l, t, r, b), in_view in zip(views, read_boxes(model(x), pass_mark)):
+        for f in in_view:
+            bl, bt, br, bb = f["box"]
+            # A box touching an inside edge of a piece is a thing cut through: another view has it whole.
+            if (bl < EDGE and l > 0) or (bt < EDGE and t > 0) or (br > 1 - EDGE and r < 1) or (bb > 1 - EDGE and b < 1):
+                continue
+            found.append({**f, "box": (l + bl * (r - l), t + bt * (b - t), l + br * (r - l), t + bb * (b - t))})
+    kept: list[dict] = []
+    for f in sorted(found, key=lambda f: f["sure"], reverse=True):
+        # With pieces, the same thing is seen in more than one view, often under two names
+        # ("cat" in one, "dog" in another): keep the surest box of each. With one view
+        # nothing is seen twice, and two different things may well overlap this much.
+        if not (pieces and any(sort_of(k["kind"]) == sort_of(f["kind"]) and shared(k["box"], f["box"]) >= SAME for k in kept)):
+            kept.append(f)
     return [
         {
             "box": (round(f["box"][0] * image.width), round(f["box"][1] * image.height), round(f["box"][2] * image.width), round(f["box"][3] * image.height)),
             "label": KINDS[f["kind"]],
             "sure": f["sure"],
         }
-        for f in found
+        for f in kept
     ]
 
 
@@ -134,13 +180,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Find the things in a photo with our own finder")
     parser.add_argument("photo", type=Path)
     parser.add_argument("--model", type=Path, default=DEFAULT)
+    parser.add_argument("--generous", action="store_true", help="lower pass mark, and also look at four zoomed-in pieces")
     args = parser.parse_args()
 
     dev = data.device()
     model = load(args.model, dev)
     with Image.open(args.photo) as opened:
         image = opened.convert("RGB")
-    regions = find(model, image, dev)
+    regions = find(model, image, dev, GENEROUS_MARK, pieces=True) if args.generous else find(model, image, dev)
     for region in regions:
         print(f"  {region['box']}  {region['label']}  (sure {region['sure']:.2f})")
     out = args.photo.with_name(f"{args.photo.stem}_found_own.png")

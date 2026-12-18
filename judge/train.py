@@ -28,7 +28,7 @@ from .model import Judge, features
 FEATURES = FOLDER / "features_768.npz"  # sticker id -> its 768 numbers
 OUT = data.ROOT / "runs" / "judge" / "judge.pt"
 FOLDS = 5
-PULLS = (0.001, 0.01, 0.1)  # how hard the weights are pulled towards zero; the best is picked
+PULLS = (0.01, 0.1, 1.0)  # how hard the weights are pulled towards zero; the best is picked
 
 
 def all_features(names: list[str]) -> np.ndarray:
@@ -71,16 +71,22 @@ def fit(rows: np.ndarray, good: np.ndarray, pull: float) -> Judge:
     return Judge(mean, spread, weights.detach().numpy(), float(offset.detach()))
 
 
-def checked_accuracy(rows: np.ndarray, good: np.ndarray, pull: float, seed: int) -> float:
-    """Share of right answers on stickers hidden during training."""
+def checked(rows: np.ndarray, good: np.ndarray, pull: float, seed: int) -> tuple[float, float]:
+    """(share right, surprise) on stickers hidden during training.
+
+    Surprise is small when the judge is sure and right, large when it is sure
+    and wrong: a judge that says 1.00 to a bad sticker is worse than one that
+    says 0.60, though both count as one mistake.
+    """
     order = np.random.default_rng(seed).permutation(len(rows))
-    right = 0
+    scores = np.zeros(len(rows))
     for fold in range(FOLDS):
         hidden = order[fold::FOLDS]
         seen = np.setdiff1d(order, hidden)
-        judge = fit(rows[seen], good[seen], pull)
-        right += int(((judge.score_features(rows[hidden]) >= 0.5) == (good[hidden] == 1)).sum())
-    return right / len(rows)
+        scores[hidden] = fit(rows[seen], good[seen], pull).score_features(rows[hidden])
+    scores = scores.clip(1e-6, 1 - 1e-6)
+    right = float(((scores >= 0.5) == (good == 1)).mean())
+    return right, float(-(good * np.log(scores) + (1 - good) * np.log(1 - scores)).mean())
 
 
 def main() -> None:
@@ -99,14 +105,15 @@ def main() -> None:
     rows = all_features(names)
     always = max(n_good, len(labels) - n_good) / len(labels)
     print(f"accuracy of always giving the more common answer: {always:.0%}  (the judge must beat this)")
-    results = {pull: checked_accuracy(rows, good, pull, args.seed) for pull in PULLS}
-    for pull, accuracy in results.items():
-        print(f"  pull {pull}: {accuracy:.0%} right on hidden stickers")
-    best = max(results, key=lambda pull: results[pull])
+    results = {pull: checked(rows, good, pull, args.seed) for pull in PULLS}
+    for pull, (accuracy, surprise) in results.items():
+        print(f"  pull {pull}: {accuracy:.0%} right on hidden stickers, surprise {surprise:.2f}")
+    # Picked by surprise, not by share right, so the judge does not end up saying 1.00 or 0.00 to everything.
+    best = min(results, key=lambda pull: results[pull][1])
 
     judge = fit(rows, good, best)
-    judge.save(OUT, accuracy=results[best], labelled=len(labels))
-    print(f"saved {OUT}  (pull {best}, {results[best]:.0%} right on hidden stickers)")
+    judge.save(OUT, accuracy=results[best][0], labelled=len(labels))
+    print(f"saved {OUT}  (pull {best}, {results[best][0]:.0%} right on hidden stickers)")
 
 
 if __name__ == "__main__":

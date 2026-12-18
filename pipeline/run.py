@@ -68,6 +68,7 @@ class Models:
     tracer: Any = None  # shape.trace.Tracer (SAM): cuts instead when present, ours as its backup
     size: int = 0  # the photo size our U-Net was trained at
     own_finder: Any = None  # finder.own.Finder: finds things instead of Florence-2 when present
+    generous: bool = False  # our own finder proposes many more boxes (finder.own.GENEROUS_MARK, pieces); needs a judge
     judge: Any = None  # judge.model.Judge, when one has been trained
     captioner: Any = None  # caption.write.Captioner, when captions are on
 
@@ -85,6 +86,7 @@ class Candidate:
     score: float = -1.0  # the judge's rating, 0.0 to 1.0; -1 when there is no judge
     caption: str = ""
     emoji: str = ""
+    sure: float = -1.0  # how sure our own finder was of this box, 0.0 to 1.0; -1 when Florence-2 found it
 
 
 def load_models(cutter: Path = CUTTER, judge: Path | None = JUDGE, captions: bool = False, sam: bool = False) -> Models:
@@ -204,7 +206,10 @@ def candidates(photo: Image.Image, models: Models, say=print) -> list[Candidate]
     if models.own_finder is not None:
         from finder import own
 
-        found = own.find(models.own_finder, photo, models.dev)
+        if models.generous:
+            found = own.find(models.own_finder, photo, models.dev, own.GENEROUS_MARK, pieces=True)
+        else:
+            found = own.find(models.own_finder, photo, models.dev)
     else:
         found = finder.find(models.florence, models.processor, photo, TASK, models.dev)
     regions = filter_regions(found, photo.width, photo.height)
@@ -219,7 +224,7 @@ def candidates(photo: Image.Image, models: Models, say=print) -> list[Candidate]
         except ValueError as problem:
             say(f"  skipped {region['label']}: {problem}")
             continue
-        results.append(Candidate(region["label"], region["box"], photo.crop(room), cut, ground(cut, room, photo.size), sticker))
+        results.append(Candidate(region["label"], region["box"], photo.crop(room), cut, ground(cut, room, photo.size), sticker, sure=region.get("sure", -1.0)))
     return results
 
 
@@ -308,6 +313,7 @@ def main() -> None:
     parser.add_argument("--out-dir", type=Path, default=None, help="default: <photo name>_stickers next to the photo")
     parser.add_argument("--sam", action="store_true", help="cut out with ready-made SAM instead of our own model")
     parser.add_argument("--own-finder", action="store_true", help="find things with our own finder instead of Florence-2")
+    parser.add_argument("--generous", action="store_true", help="with --own-finder: propose many more boxes (lower pass mark, zoomed-in pieces) and leave the sorting to the judge")
     parser.add_argument("--model", type=Path, default=CUTTER, help="which of our trained cut-out models to use")
     parser.add_argument("--captions", action="store_true", help="write a short caption under each sticker")
     parser.add_argument("--keep-all", action="store_true", help="keep stickers the judge would drop")
@@ -325,6 +331,7 @@ def main() -> None:
         from finder import own
 
         models.own_finder = own.load(own.DEFAULT, models.dev)
+        models.generous = args.generous
     print(f"models ready in {time.perf_counter() - started:.1f}s  (judge: {'yes' if models.judge else 'not trained yet'})")
 
     started = time.perf_counter()

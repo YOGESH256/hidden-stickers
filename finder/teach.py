@@ -55,7 +55,9 @@ def lessons(which: str) -> np.ndarray:
     teacher = json.loads((boxed.COCO / f"teacher_{which}.json").read_text())
     known = set(own.KINDS[: own.COCO])
     rows = []
-    for item in listing()[which]:
+    # The extra photos keep their own list, in the same order as their stored photos.
+    listed = json.loads(MORE_LIST.read_text()) if which == "more" else listing()[which]
+    for item in listed:
         coco = [(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2) for cx, cy, w, h, _ in item["boxes"]]
         kept: list[tuple] = []
         boxes = sorted(teacher.get(item["file"], []), key=lambda b: (b["box"][2] - b["box"][0]) * (b["box"][3] - b["box"][1]), reverse=True)
@@ -79,6 +81,13 @@ def lessons(which: str) -> np.ndarray:
     return np.stack(rows)
 
 
+def boxed_by_teacher(which: str) -> np.ndarray:
+    """For each photo of the set, in the same order as lessons(): has Florence-2 looked at it yet?"""
+    teacher = json.loads((boxed.COCO / f"teacher_{which}.json").read_text())
+    listed = json.loads(MORE_LIST.read_text()) if which == "more" else listing()[which]
+    return np.array([item["file"] in teacher for item in listed], dtype=bool)
+
+
 def photo_files(which: str) -> list:
     if which == "more":
         return [MORE / item["file"] for item in json.loads(MORE_LIST.read_text())]
@@ -87,7 +96,7 @@ def photo_files(which: str) -> list:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Save Florence-2's boxes as lessons for our finder")
-    parser.add_argument("which", choices=("train", "more"))
+    parser.add_argument("which", choices=("train", "more", "exam"))
     args = parser.parse_args()
 
     out = boxed.COCO / f"teacher_{args.which}.json"

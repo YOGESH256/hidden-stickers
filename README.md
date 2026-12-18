@@ -5,7 +5,7 @@ Learning project: one photo in, several chat stickers out. The plan is in
 
 Live browser version, our own models only: https://hidden-stickers.pages.dev
 
-## Where the project stands (17 December 2026)
+## Where the project stands (19 December 2026)
 
 The chain that runs today (`pipeline/run.py`, and the page in `web/`):
 
@@ -13,7 +13,7 @@ The chain that runs today (`pipeline/run.py`, and the page in `web/`):
 |---|---|---|
 | Find the things in the photo | Florence-2 | ready-made |
 | Cut each thing out | box-aware U-Net (`cutout/train_boxed.py`) | trained here |
-| Judge: keep or drop each sticker | scorer on Florence-2's frozen encoder (`judge/`) | trained here, from 299 hand-labelled stickers |
+| Judge: keep or drop each sticker | scorer on Florence-2's frozen encoder (`judge/`) | trained here, from 690 hand-labelled stickers |
 | Caption (off by default) | SmolVLM-256M | ready-made |
 | White edge, 512 x 512, WebP under 100 KB | `sticker/make.py` | plain code |
 
@@ -27,6 +27,9 @@ Measured so far, always on photos the model never trained on:
 | Our own finder, round 2 (9,065 photos) | finds 47%, 64% of its boxes right. Florence-2 finds 82% on the same kind of photos. |
 | Our own finder, round 3 (adds faces from Florence-2's boxes) | finds 45%, 62% of its boxes right; about 1 face in 4 on held-back photos, 4 of 6 faces in a clear group selfie. Live on the site. |
 | Judge on our own encoder (browser version) | agrees with the labels 80% of the time |
+| Our own finder, round 4 (5,000 more photos boxed by Florence-2) | finds 46 to 47%, 60 to 62% right: no better than round 3, so not used |
+| Generous finding (pass mark 0.2, whole photo plus four zoomed-in pieces) | finds 64% instead of 45%, but only 26% of its boxes are right instead of 58%: it needs a judge behind it |
+| Judges on 272 hand-labelled stickers from generous finding, photos none of them learned from. "Order" is the chance a good sticker is scored above a bad one. | site judge 0.70, Mac judge 0.86, small judge (`judge/distil.py`) 0.82 |
 
 ### What is being worked on
 
@@ -42,17 +45,24 @@ models are about 16 MB each).
 2. **Browser version, released** (`site/`, Milestone 8). Finder, cut-out model
    and judge run in the visitor's browser. Tested in Chrome on the M1; not yet
    tested on phones, in Safari, or for sending a sticker through WhatsApp.
-3. **Next: the judge.** It was trained on stickers made from Florence-2's
-   boxes and lets through bad ones made from our finder's looser boxes.
-   Labelling stickers from the current chain is the fix.
+3. **A small judge of our own, trained, not yet on the site**
+   (`judge/distil.py`). The Mac judge scored 3,500 stickers and a small
+   network learned to give the same scores from the sticker picture alone,
+   so Florence-2 is not needed when it runs. The old site judge was trained
+   on stickers made from Florence-2's boxes and lets through bad ones made
+   from our finder's looser boxes.
 4. **Distillation, round 3 done** (`finder/teach.py`, `--teacher`). Florence-2
    boxed the first 4,278 training photos; 538 faces and 2,176 other things
    became extra lessons. The finder paints two more "centre" pictures, for
    faces and for other things, and is only marked on them where Florence-2
    has looked. Faces were learned a little (few examples); "other things"
    was not, and is switched off on the site.
-5. **Round 4, labelling now.** Florence-2 is boxing the 5,000 newer photos,
-   which should about triple the face examples.
+5. **Round 4, done and not used.** Florence-2 boxed the 5,000 newer photos
+   (1,343 face lessons in all). The finder got no better on held-back photos.
+6. **Generous finding** (`--generous`). The finder speaks up when less sure
+   and also looks at four zoomed-in pieces of the photo. It finds more real
+   things and far more junk, so it is off by default until the site can show
+   the judge's best few first.
 
 ### Known limits
 
@@ -164,6 +174,14 @@ uv run python -m judge.train        # a few seconds; saves runs/judge/judge.pt
 Once `runs/judge/judge.pt` exists the pipeline uses it: stickers scoring under
 0.5 are dropped.
 
+A small judge that needs no Florence-2, taught by the one above:
+
+```sh
+uv run python -m judge.collect --coco 60 --generous   # stickers from generous finding, to label
+uv run python -m judge.distil collect --stickers 3500 # the Mac judge scores stickers nobody labelled
+uv run python -m judge.distil train                   # about an hour; saves runs/judge/judge_small.pt
+```
+
 ## Milestone 5: captions
 
 `caption/write.py` asks SmolVLM-256M (ready-made) for a short caption, which
@@ -196,6 +214,7 @@ uv run python -m finder.teach train                                    # Florenc
 uv run python -m finder.train_own --carry-on runs/finder_224_more/best.pt --teacher --out runs/finder_224_faces --epochs 20 --lr 3e-4   # round 3
 uv run python -m finder.own party.jpg                                  # draw what our finder sees
 uv run python -m pipeline.run party.jpg --own-finder                   # the whole chain with our finder
+uv run python -m pipeline.run party.jpg --own-finder --generous        # many more boxes, sorted by the judge
 ```
 
 `--fetch` needs `annotations/instances_train2017.json` from the outlines zip

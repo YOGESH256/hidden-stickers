@@ -16,7 +16,7 @@ import csv
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from .collect import FOLDER, ITEMS, LIST
+from .collect import FOLDER, ITEMS, LIST, MORE
 
 LABELS = FOLDER / "labels.csv"  # id, good (1 or 0)
 PORT = 8001
@@ -97,6 +97,11 @@ def state() -> dict:
     answered = {name for name, _ in labels}
     with LIST.open() as f:
         waiting = [row for row in csv.DictReader(f) if row["id"] and row["id"] not in answered]
+    if MORE.exists():
+        # Candidates from generous finding are the ones the judge needs most: show them first.
+        with MORE.open() as f:
+            newer = {row["id"] for row in csv.DictReader(f)}
+        waiting.sort(key=lambda row: row["id"] not in newer)
     good = sum(value for _, value in labels)
     first = waiting[0] if waiting else {"id": None, "label": ""}
     return {"id": first["id"], "label": first["label"], "good": good, "bad": len(labels) - good, "left": len(waiting)}

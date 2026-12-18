@@ -54,6 +54,7 @@ MOST = 24  # boxes kept per photo (the biggest)
 MIN_SHARE = 0.01  # a thing must cover at least this share of the photo
 MIN_SIDE = 0.06  # ... and at least this share of the photo's width and of its height
 HELD_BACK = 0.05
+MORE_HELD = 250  # extra photos kept out of training once Florence-2 has boxed them, to check faces on
 
 
 MORE = boxed.COCO / "train2017"  # extra photos fetched one by one from COCO's big training set
@@ -297,7 +298,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--start-from", type=Path, default=None, help="one of our cut-out models, to borrow what it has learned")
     parser.add_argument("--limit", type=int, default=None, help="use only this many photos (quick trial)")
-    parser.add_argument("--out", type=Path, default=own.DEFAULT.parent)
+    parser.add_argument("--out", type=Path, default=data.ROOT / "runs" / "finder_224")  # never own.DEFAULT's folder: that is the finder in use
     args = parser.parse_args()
     if args.prepare:
         prepare()
@@ -314,22 +315,40 @@ def main() -> None:
     order = np.random.default_rng(args.seed).permutation(len(photos))
     n_held = max(1, int(len(order) * HELD_BACK))
     held, train = order[:n_held], order[n_held:]  # the held-back photos stay the same when more are added
+    face_held = held  # photos that faces are checked on; some of the extra photos join below
     taught = np.zeros(len(photos), dtype=bool)  # per photo: do we have Florence-2's boxes for it?
     if args.teacher:
         from . import teach
 
         lessons = teach.lessons("train")
         boxes = np.concatenate([boxes, lessons], axis=1)  # more box slots per photo: COCO's, then Florence-2's
-        taught[:] = True
+        # Only photos Florence-2 has looked at: on the others, "no face box" does not mean "no face".
+        taught = teach.boxed_by_teacher("train")
         kinds = lessons[..., 4]
         print(f"Florence-2's lessons for {len(photos)} photos: {int((kinds == own.FACE).sum())} faces, {int((kinds == own.THING).sum())} other things")
     if paths("more")[0].exists():
         more_photos, more_boxes = load("more")
-        if args.teacher:  # no lessons for these photos: empty slots
+        more_taught = np.zeros(len(more_photos), dtype=bool)
+        if args.teacher and (boxed.COCO / "teacher_more.json").exists():
+            lessons = teach.lessons("more")
+            if len(lessons) != len(more_boxes):
+                raise SystemExit(f"the list of extra photos has {len(lessons)} entries but {len(more_boxes)} are stored: run --fetch again to finish it")
+            more_taught = teach.boxed_by_teacher("more")
+            more_boxes = np.concatenate([more_boxes, lessons], axis=1)
+            kinds = lessons[..., 4]
+            print(f"Florence-2's lessons for {len(more_photos)} extra photos: {int((kinds == own.FACE).sum())} faces, {int((kinds == own.THING).sum())} other things")
+        elif args.teacher:  # no lessons for these photos: empty slots
             more_boxes = np.concatenate([more_boxes, np.full((len(more_boxes), boxes.shape[1] - more_boxes.shape[1], 5), -1, dtype=np.float32)], axis=1)
-        train = np.concatenate([train, len(photos) + np.arange(len(more_photos))])
+        more_ids = len(photos) + np.arange(len(more_photos))
+        if more_taught.any():
+            # Keep a few of the extra photos out of training, so there are more faces to check against.
+            # The first ones in the list that Florence-2 has boxed: --fetch only ever adds to the end,
+            # so these stay the same photos however many are fetched later. At most a tenth.
+            keep_out = more_ids[more_taught][: min(MORE_HELD, int(more_taught.sum()) // 10)]
+            face_held, more_ids = np.concatenate([held, keep_out]), np.setdiff1d(more_ids, keep_out)
+        train = np.concatenate([train, more_ids])
         photos, boxes = np.concatenate([photos, more_photos]), np.concatenate([boxes, more_boxes])
-        taught = np.concatenate([taught, np.zeros(len(more_photos), dtype=bool)])
+        taught = np.concatenate([taught, more_taught])
         print(f"using {len(more_photos)} extra photos")
     if args.limit:
         train = rng.permutation(train)[: args.limit]
@@ -395,6 +414,11 @@ def main() -> None:
                 print(f"  pass {epoch}: {done:.0%} done, {spent / done * (1 - done) / 60:.0f} min left in this pass", flush=True)
 
         val = score(model, photos, boxes, held, dev)
+        if len(face_held) > len(held):
+            # COCO's kinds are still checked on the first held-back photos only: an
+            # earlier round already learned COCO's boxes for the extra photos.
+            wider = score(model, photos, boxes, face_held, dev)
+            val.update({key: value for key, value in wider.items() if key.startswith(("face", "thing"))})
         seconds = time.perf_counter() - started
         means = {k: v / steps_per_epoch for k, v in sums.items()}
         # One number to pick the best pass by: both finding things and not inventing them matter.
