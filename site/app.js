@@ -13,7 +13,7 @@
  * uploaded: the photo is read, cut and saved on this device.
  */
 
-const VERSION = "1"; // change when a model file changes, so browsers fetch the new one
+const VERSION = "2"; // change when a model file changes, so browsers fetch the new one
 
 // The same settings as the Python code. Keep the two in step.
 const SIZE = 512, MARGIN = 16, OUTLINE = 8, MAX_BYTES = 100000;            // sticker/make.py
@@ -29,7 +29,7 @@ const EMOJI = {
   kite: "🪁", skateboard: "🛹", surfboard: "🏄", bottle: "🍾", "wine glass": "🍷", cup: "☕", bowl: "🥣", banana: "🍌",
   apple: "🍎", sandwich: "🥪", orange: "🍊", broccoli: "🥦", carrot: "🥕", "hot dog": "🌭", pizza: "🍕", donut: "🍩",
   cake: "🍰", chair: "🪑", couch: "🛋️", "potted plant": "🪴", bed: "🛏️", tv: "📺", laptop: "💻", "cell phone": "📱",
-  book: "📖", clock: "🕒", vase: "🏺", "teddy bear": "🧸",
+  book: "📖", clock: "🕒", vase: "🏺", "teddy bear": "🧸", face: "🙂",
 };
 
 // ---------- small helpers ----------
@@ -152,23 +152,27 @@ function loadModels(say) {
 async function find(photo, m) {
   const small = resample(photo.c, 0, 0, photo.c.width, photo.c.height, FIND_SIZE, FIND_SIZE);
   const out = (await m.finder.run({ picture: modelInput(small) })).answer.data;
-  const cells = GRID * GRID, found = [];
-  for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
-    const i = y * GRID + x, here = out[i];
+  const cells = GRID * GRID, kinds = m.kinds.length, W = photo.c.width, H = photo.c.height, found = [];
+  // The finder paints "is a thing centred here?" pictures. The first is for
+  // the 80 everyday kinds. A newer finder paints one more, for faces. (It
+  // paints a third, "other things", which it did not learn well: not used.)
+  const pictures = [{ at: 0, label: null }];
+  if (out.length >= (3 + kinds + 2) * cells) pictures.push({ at: (3 + kinds) * cells, label: "face" });
+  for (const picture of pictures) for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
+    const i = y * GRID + x, here = out[picture.at + i];
     if (squash(here) <= PASS_MARK) continue;
     // Counts only if no neighbouring cell is surer: one answer per thing.
     let peak = true;
     for (let dy = -1; dy <= 1 && peak; dy++) for (let dx = -1; dx <= 1; dx++) {
       const ny = y + dy, nx = x + dx;
-      if (ny >= 0 && ny < GRID && nx >= 0 && nx < GRID && out[ny * GRID + nx] > here) { peak = false; break; }
+      if (ny >= 0 && ny < GRID && nx >= 0 && nx < GRID && out[picture.at + ny * GRID + nx] > here) { peak = false; break; }
     }
     if (!peak) continue;
     let kind = 0;
-    for (let k = 1; k < m.kinds.length; k++) if (out[(3 + k) * cells + i] > out[(3 + kind) * cells + i]) kind = k;
+    for (let k = 1; k < kinds; k++) if (out[(3 + k) * cells + i] > out[(3 + kind) * cells + i]) kind = k;
     const cx = (x + 0.5) / GRID, cy = (y + 0.5) / GRID, w = squash(out[cells + i]), h = squash(out[2 * cells + i]);
-    const W = photo.c.width, H = photo.c.height;
     found.push({
-      sure: squash(here), label: m.kinds[kind],
+      sure: squash(here), label: picture.label || m.kinds[kind],
       box: [Math.round(Math.max(0, cx - w / 2) * W), Math.round(Math.max(0, cy - h / 2) * H),
             Math.round(Math.min(1, cx + w / 2) * W), Math.round(Math.min(1, cy + h / 2) * H)],
     });

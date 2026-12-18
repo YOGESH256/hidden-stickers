@@ -46,7 +46,13 @@ KINDS = [  # COCO's 80 kinds of thing, in COCO's own order
     "microwave", "oven", "toaster", "sink", "refrigerator", "book", "clock", "vase", "scissors", "teddy bear",
     "hair drier", "toothbrush",
 ]
-OUTPUTS = 3 + len(KINDS)  # centre, width, height, then one per kind
+COCO = len(KINDS)  # the 80 kinds above
+# Round 3 adds two things COCO never boxes, learned from Florence-2's boxes
+# (finder/teach.py). Each has its own "is one centred here?" picture.
+FACE, THING = COCO, COCO + 1
+KINDS = KINDS + ["face", "thing"]
+OUTPUTS = 3 + COCO  # rounds 1 and 2: centre, width, height, then one per COCO kind
+OUTPUTS_EXTRA = OUTPUTS + 2  # round 3: also "a face is centred here" and "some other thing is centred here"
 PASS_MARK = 0.3
 DEFAULT = data.ROOT / "runs" / "finder_224" / "best.pt"
 
@@ -54,12 +60,12 @@ DEFAULT = data.ROOT / "runs" / "finder_224" / "best.pt"
 class Finder(nn.Module):
     """A U-Net that goes all the way down but only two steps back up, to the grid's size."""
 
-    def __init__(self):
+    def __init__(self, outputs: int = OUTPUTS_EXTRA):
         super().__init__()
         # Same layers as the cut-out model, so what that model learned can be
         # borrowed (see train_own.py). Its last two up-steps are left unused.
         self.net = UNet(num_classes=1)
-        self.head = nn.Conv2d(128, OUTPUTS, 1)  # 128 numbers describe each grid cell at this depth
+        self.head = nn.Conv2d(128, outputs, 1)  # 128 numbers describe each grid cell at this depth
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         skips = []
@@ -77,28 +83,30 @@ class Finder(nn.Module):
 
 def read_boxes(answer: torch.Tensor, pass_mark: float = PASS_MARK, most: int = 30) -> list[list[dict]]:
     """Grid answers -> for each photo, [{"box": (l, t, r, b) as shares 0..1, "kind", "sure"}], surest first."""
-    sure = answer[:, 0].sigmoid()
-    # A cell counts only if no neighbour in its 3 x 3 patch is surer: one answer per thing.
-    peak = (sure == F.max_pool2d(sure[:, None], 3, stride=1, padding=1)[:, 0]) & (sure > pass_mark)
     sizes = answer[:, 1:3].sigmoid()
-    kinds = answer[:, 3:].argmax(dim=1)
-    results = []
-    for n in range(answer.shape[0]):
-        ys, xs = torch.nonzero(peak[n], as_tuple=True)
-        order = sure[n, ys, xs].argsort(descending=True)[:most]
-        found = []
-        for y, x in zip(ys[order].tolist(), xs[order].tolist()):
+    kinds = answer[:, 3 : 3 + COCO].argmax(dim=1)
+    # Each "centre" picture is read the same way. The first is for COCO's
+    # kinds; a round 3 finder has two more, for faces and for other things.
+    pictures = [(answer[:, 0], None)]
+    if answer.shape[1] >= OUTPUTS_EXTRA:
+        pictures += [(answer[:, OUTPUTS], FACE), (answer[:, OUTPUTS + 1], THING)]
+    results: list[list[dict]] = [[] for _ in range(answer.shape[0])]
+    for scores, fixed_kind in pictures:
+        sure = scores.sigmoid()
+        # A cell counts only if no neighbour in its 3 x 3 patch is surer: one answer per thing.
+        peak = (sure == F.max_pool2d(sure[:, None], 3, stride=1, padding=1)[:, 0]) & (sure > pass_mark)
+        for n, y, x in torch.nonzero(peak).tolist():
             cx, cy = (x + 0.5) / GRID, (y + 0.5) / GRID
             w, h = sizes[n, 0, y, x].item(), sizes[n, 1, y, x].item()
             box = (max(0.0, cx - w / 2), max(0.0, cy - h / 2), min(1.0, cx + w / 2), min(1.0, cy + h / 2))
-            found.append({"box": box, "kind": int(kinds[n, y, x]), "sure": float(sure[n, y, x])})
-        results.append(found)
-    return results
+            kind = int(kinds[n, y, x]) if fixed_kind is None else fixed_kind
+            results[n].append({"box": box, "kind": kind, "sure": float(sure[n, y, x])})
+    return [sorted(found, key=lambda f: f["sure"], reverse=True)[:most] for found in results]
 
 
 def load(path: Path, dev: torch.device) -> Finder:
     saved = torch.load(path, map_location="cpu", weights_only=True)
-    model = Finder()
+    model = Finder(outputs=saved["model"]["head.weight"].shape[0])  # 83 for rounds 1 and 2, 85 for round 3
     model.load_state_dict(saved["model"])
     return model.to(dev).eval()
 

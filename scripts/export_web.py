@@ -45,7 +45,7 @@ from judge.model import Judge  # noqa: E402
 
 OUT = ROOT / "site" / "models"
 CUTTER = ROOT / "runs" / "boxed_128" / "best.pt"
-FINDER = ROOT / "runs" / "finder_224_more" / "best.pt"
+FINDER = ROOT / "runs" / "finder_224_faces" / "best.pt"  # round 3: also finds faces
 CPU = torch.device("cpu")
 
 
@@ -134,7 +134,7 @@ def main() -> None:
         "offset": round(float(saved.offset), 6),
     }
     (OUT / "judge.json").write_text(json.dumps(numbers))
-    (OUT / "kinds.json").write_text(json.dumps(finder.KINDS))
+    (OUT / "kinds.json").write_text(json.dumps(finder.KINDS[: finder.COCO]))
     print(f"  site/models/judge.json  {(OUT / 'judge.json').stat().st_size / 1e3:.0f} KB")
     for old in ("cutter.half.onnx", "finder.half.onnx"):
         (OUT / old).unlink(missing_ok=True)

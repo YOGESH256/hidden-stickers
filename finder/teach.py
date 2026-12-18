@@ -17,14 +17,66 @@ import argparse
 import json
 import time
 
+import numpy as np
 from PIL import Image
 
 from cutout import boxed, data
 
 from . import find as florence_finder
-from .train_own import MORE, MORE_LIST, listing
+from . import own
+from .train_own import MIN_SHARE, MIN_SIDE, MORE, MORE_LIST, listing, overlap
 
 TASK = "<OD>"
+EXTRA = 12  # at most this many of Florence-2's boxes are kept per photo
+FACE_SHARE, FACE_SIDE = 0.004, 0.04  # faces may be smaller than other things and still be worth learning
+# Florence-2 names about 460 different things. Not every one would make a sticker.
+# Dropped: people (COCO already boxes them), parts of things, clothes being
+# worn, furniture and buildings. Whatever is left is taught as "thing".
+DROP_WORDS = (
+    "human", "man", "woman", "boy", "girl", "person",
+    "wheel", "tire", "windshield", "taillight", "headlamp", "license plate", "door", "window", "handle", "knob",
+    "trousers", "jeans", "shorts", "skirt", "dress", "shirt", "top", "jacket", "coat", "suit", "uniform", "vestment",
+    "clothing", "miniskirt", "footwear", "boot", "sock", "glove", "scarf", "swimwear", "brassiere",
+    "cabinetry", "drawer", "cupboard", "shelf", "table", "desk", "countertop", "headboard", "cistern", "faucet", "bathtub",
+    "sink", "fireplace", "stairs", "curtain", "blind", "wall", "floor", "ceiling", "towel", "blanket", "pillow", "cushion",
+    "building", "house", "skyscraper", "tower", "awning", "fence", "street", "tree", "plant", "poster", "banner", "painting",
+    "mirror", "plate", "box", "sign",
+)
+
+
+def lessons(which: str) -> np.ndarray:
+    """Florence-2's boxes for one set of photos, as extra training boxes.
+
+    One row of EXTRA slots per photo, each (centre x, centre y, width, height,
+    kind) as shares of the photo, kind being own.FACE or own.THING; -1 marks
+    an empty slot. A Florence-2 box is left out when COCO already has a box
+    in that place: people drew COCO's boxes, so they are trusted more.
+    """
+    teacher = json.loads((boxed.COCO / f"teacher_{which}.json").read_text())
+    known = set(own.KINDS[: own.COCO])
+    rows = []
+    for item in listing()[which]:
+        coco = [(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2) for cx, cy, w, h, _ in item["boxes"]]
+        kept: list[tuple] = []
+        boxes = sorted(teacher.get(item["file"], []), key=lambda b: (b["box"][2] - b["box"][0]) * (b["box"][3] - b["box"][1]), reverse=True)
+        for found in boxes:
+            left, top, right, bottom = found["box"]
+            w, h, name = right - left, bottom - top, found["label"].lower()
+            if name == "human face":
+                kind, big_enough = own.FACE, w * h >= FACE_SHARE and min(w, h) >= FACE_SIDE
+            elif name in known or any(word in name.replace("/", " ").replace("&", " ").split() or word == name for word in DROP_WORDS):
+                continue
+            else:
+                kind, big_enough = own.THING, w * h >= MIN_SHARE and min(w, h) >= MIN_SIDE
+            box = (left, top, right, bottom)
+            if not big_enough or any(overlap(box, other) >= 0.5 for other in coco) or any(overlap(box, other[:4]) >= 0.7 for other in kept):
+                continue
+            kept.append((left, top, right, bottom, kind))
+        row = np.full((EXTRA, 5), -1, dtype=np.float32)
+        for slot, (left, top, right, bottom, kind) in enumerate(kept[:EXTRA]):
+            row[slot] = ((left + right) / 2, (top + bottom) / 2, right - left, bottom - top, kind)
+        rows.append(row)
+    return np.stack(rows)
 
 
 def photo_files(which: str) -> list:

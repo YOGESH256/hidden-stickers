@@ -8,6 +8,16 @@ More photos, when the finder has memorised the ones it has:
     python -m finder.train_own --fetch 5000       # download 5,000 more COCO photos and shrink them
     python -m finder.train_own --carry-on runs/finder_224/best.pt --out runs/finder_224_more --epochs 30 --lr 5e-4
 
+Faces and other things COCO never boxes, learned from Florence-2 (round 3):
+
+    python -m finder.teach train                  # save Florence-2's boxes for our first set of photos
+    python -m finder.train_own --carry-on runs/finder_224_more/best.pt --teacher --out runs/finder_224_faces --epochs 20 --lr 3e-4
+
+With --teacher the finder gets two more "centre" pictures to paint: one for
+faces and one for other things. They are only marked right or wrong on
+photos Florence-2 has looked at. On the other photos nobody has said where
+the faces are, so the finder is not told off for seeing one there.
+
 One training example is a photo and the list of boxes COCO's annotators drew
 on it. From the boxes a target grid is made: a bright dot at each thing's
 centre, and at that dot the thing's width, height and kind.
@@ -170,7 +180,8 @@ def vary(photos: np.ndarray, boxes: np.ndarray, rng: np.random.Generator) -> tup
         t, bottom = (b[:, 1] - b[:, 3] / 2 - top) / h, (b[:, 1] + b[:, 3] / 2 - top) / h
         cx, cy = (l + r) / 2, (t + bottom) / 2
         l, r, t, bottom = l.clip(0, 1), r.clip(0, 1), t.clip(0, 1), bottom.clip(0, 1)
-        keep = (b[:, 4] >= 0) & (cx > 0) & (cx < 1) & (cy > 0) & (cy < 1) & (r - l > MIN_SIDE) & (bottom - t > MIN_SIDE)
+        smallest = np.where(b[:, 4] >= own.COCO, MIN_SIDE / 2, MIN_SIDE)  # faces and other things may be smaller
+        keep = (b[:, 4] >= 0) & (cx > 0) & (cx < 1) & (cy > 0) & (cy < 1) & (r - l > smallest) & (bottom - t > smallest)
         new_cx = (l + r) / 2
         b[:, 0] = 1 - new_cx if flip else new_cx
         b[:, 1], b[:, 2], b[:, 3] = (t + bottom) / 2, r - l, bottom - t
@@ -180,40 +191,57 @@ def vary(photos: np.ndarray, boxes: np.ndarray, rng: np.random.Generator) -> tup
 
 
 def targets(boxes: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
-    """Boxes -> (bright-dot grid, list of true centres).
+    """Boxes -> (bright-dot grids, list of true centres).
 
-    The grid is 1.0 at each thing's centre cell and fades around it, more
-    slowly for bigger things: nearly-right cells are punished less.
+    Three grids per photo: COCO's kinds, faces, other things. A grid is 1.0
+    at each thing's centre cell and fades around it, more slowly for bigger
+    things: nearly-right cells are punished less.
     """
     grid = own.GRID
     ys, xs = np.mgrid[0:grid, 0:grid]
-    heat = np.zeros((len(boxes), grid, grid), dtype=np.float32)
+    heat = np.zeros((len(boxes), 3, grid, grid), dtype=np.float32)
     centres = []  # (photo number, cell y, cell x, width, height, kind)
     for n in range(len(boxes)):
         for cx, cy, w, h, kind in boxes[n][boxes[n][:, 4] >= 0].tolist():
             x, y = min(grid - 1, int(cx * grid)), min(grid - 1, int(cy * grid))
             spread = max(0.8, min(w, h) * grid / 6)
-            heat[n] = np.maximum(heat[n], np.exp(-((xs - x) ** 2 + (ys - y) ** 2) / (2 * spread**2)))
-            heat[n, y, x] = 1.0
+            which = 0 if kind < own.COCO else 1 + int(kind) - own.COCO
+            heat[n, which] = np.maximum(heat[n, which], np.exp(-((xs - x) ** 2 + (ys - y) ** 2) / (2 * spread**2)))
+            heat[n, which, y, x] = 1.0
             centres.append((n, y, x, w, h, int(kind)))
     return torch.from_numpy(heat), torch.tensor(centres, dtype=torch.float32).reshape(-1, 6)
 
 
-def loss_fn(answer: torch.Tensor, heat: torch.Tensor, centres: torch.Tensor) -> tuple[torch.Tensor, dict[str, float]]:
-    sure = answer[:, 0].sigmoid().clamp(1e-4, 1 - 1e-4)
+def centre_loss(scores: torch.Tensor, heat: torch.Tensor) -> torch.Tensor:
+    """How wrong one "is a thing centred here?" picture is, summed over its cells (focal loss)."""
+    sure = scores.sigmoid().clamp(1e-4, 1 - 1e-4)
     at_centre = heat == 1
     hit = -((1 - sure) ** 2 * sure.log())[at_centre].sum()
     miss = -((1 - heat) ** 4 * sure**2 * (1 - sure).log())[~at_centre].sum()
-    n_things = max(1, len(centres))
-    centre = (hit + miss) / n_things
+    return hit + miss
+
+
+def loss_fn(answer: torch.Tensor, heat: torch.Tensor, centres: torch.Tensor, taught: torch.Tensor) -> tuple[torch.Tensor, dict[str, float]]:
+    """`taught` says, per photo, whether Florence-2's boxes are known for it."""
+    coco = centres[centres[:, 5] < own.COCO] if len(centres) else centres
+    centre = centre_loss(answer[:, 0], heat[:, 0]) / max(1, len(coco))
+    extra = answer.sum() * 0
+    if answer.shape[1] >= own.OUTPUTS_EXTRA and taught.any():
+        # Faces and other things: only on photos where we know where they are.
+        n_extra = max(1, len(centres) - len(coco))
+        extra = centre_loss(answer[taught, own.OUTPUTS :], heat[taught, 1:]) / n_extra
     if len(centres):
         n, y, x = centres[:, 0].long(), centres[:, 1].long(), centres[:, 2].long()
         size = F.l1_loss(answer[n, 1:3, y, x].sigmoid(), centres[:, 3:5])
-        kind = F.cross_entropy(answer[n, 3:, y, x], centres[:, 5].long())
     else:
-        size = kind = answer.sum() * 0
-    total = centre + 5 * size + 0.5 * kind
-    return total, {"centre": centre.item(), "size": size.item(), "kind": kind.item()}
+        size = answer.sum() * 0
+    if len(coco):
+        n, y, x = coco[:, 0].long(), coco[:, 1].long(), coco[:, 2].long()
+        kind = F.cross_entropy(answer[n, 3 : 3 + own.COCO, y, x], coco[:, 5].long())
+    else:
+        kind = answer.sum() * 0
+    total = centre + extra + 5 * size + 0.5 * kind
+    return total, {"centre": centre.item(), "extra": extra.item(), "size": size.item(), "kind": kind.item()}
 
 
 def overlap(a: tuple, b: tuple) -> float:
@@ -229,21 +257,32 @@ def score(model, photos: np.ndarray, boxes: np.ndarray, picks: np.ndarray, dev: 
     found      share of true things that got a right box
     right      share of the model's boxes that are right
     per photo  how many boxes it proposes per photo
+    The same again for faces alone ("faces found", "faces right") where the
+    true boxes include Florence-2's.
     """
     model.eval()
-    things = found = proposed = right = 0
+    counts = {group: {"things": 0, "found": 0, "proposed": 0, "right": 0} for group in ("coco", "face", "thing")}
+    group_of = lambda kind: "coco" if kind < own.COCO else "face" if kind == own.FACE else "thing"
     for start in range(0, len(picks), 32):
         ids = np.sort(picks[start : start + 32])
         x = data.to_model_input(torch.from_numpy(np.ascontiguousarray(photos[ids])).to(dev))
         x = F.interpolate(x, size=(own.SIZE, own.SIZE), mode="bilinear", align_corners=False)
         for guesses, truth in zip(own.read_boxes(model(x)), boxes[ids]):
-            true_boxes = [(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2) for cx, cy, w, h, kind in truth if kind >= 0]
-            guess_boxes = [g["box"] for g in guesses]
-            things += len(true_boxes)
-            proposed += len(guess_boxes)
-            found += sum(any(overlap(t, g) >= 0.5 for g in guess_boxes) for t in true_boxes)
-            right += sum(any(overlap(t, g) >= 0.5 for t in true_boxes) for g in guess_boxes)
-    return {"found": found / max(things, 1), "right": right / max(proposed, 1), "per photo": proposed / max(len(picks), 1)}
+            for group, tally in counts.items():
+                true_boxes = [(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2) for cx, cy, w, h, kind in truth if kind >= 0 and group_of(kind) == group]
+                guess_boxes = [g["box"] for g in guesses if group_of(g["kind"]) == group]
+                tally["things"] += len(true_boxes)
+                tally["proposed"] += len(guess_boxes)
+                tally["found"] += sum(any(overlap(t, g) >= 0.5 for g in guess_boxes) for t in true_boxes)
+                tally["right"] += sum(any(overlap(t, g) >= 0.5 for t in true_boxes) for g in guess_boxes)
+    out = {"found": counts["coco"]["found"] / max(counts["coco"]["things"], 1), "right": counts["coco"]["right"] / max(counts["coco"]["proposed"], 1),
+           "per photo": counts["coco"]["proposed"] / max(len(picks), 1)}
+    for group in ("face", "thing"):
+        out[f"{group}s"] = counts[group]["things"]
+        out[f"{group}s found"] = counts[group]["found"] / max(counts[group]["things"], 1)
+        out[f"{group}s right"] = counts[group]["right"] / max(counts[group]["proposed"], 1)
+        out[f"{group}s per photo"] = counts[group]["proposed"] / max(len(picks), 1)
+    return out
 
 
 def main() -> None:
@@ -251,6 +290,7 @@ def main() -> None:
     parser.add_argument("--prepare", action="store_true", help="shrink the COCO photos and stop")
     parser.add_argument("--fetch", type=int, default=0, help="download this many more COCO photos, shrink them and stop")
     parser.add_argument("--carry-on", type=Path, default=None, help="one of our finders, to keep training it")
+    parser.add_argument("--teacher", action="store_true", help="also learn faces and other things from Florence-2's boxes (finder/teach.py)")
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--lr", type=float, default=1e-3)
@@ -274,15 +314,27 @@ def main() -> None:
     order = np.random.default_rng(args.seed).permutation(len(photos))
     n_held = max(1, int(len(order) * HELD_BACK))
     held, train = order[:n_held], order[n_held:]  # the held-back photos stay the same when more are added
+    taught = np.zeros(len(photos), dtype=bool)  # per photo: do we have Florence-2's boxes for it?
+    if args.teacher:
+        from . import teach
+
+        lessons = teach.lessons("train")
+        boxes = np.concatenate([boxes, lessons], axis=1)  # more box slots per photo: COCO's, then Florence-2's
+        taught[:] = True
+        kinds = lessons[..., 4]
+        print(f"Florence-2's lessons for {len(photos)} photos: {int((kinds == own.FACE).sum())} faces, {int((kinds == own.THING).sum())} other things")
     if paths("more")[0].exists():
         more_photos, more_boxes = load("more")
+        if args.teacher:  # no lessons for these photos: empty slots
+            more_boxes = np.concatenate([more_boxes, np.full((len(more_boxes), boxes.shape[1] - more_boxes.shape[1], 5), -1, dtype=np.float32)], axis=1)
         train = np.concatenate([train, len(photos) + np.arange(len(more_photos))])
         photos, boxes = np.concatenate([photos, more_photos]), np.concatenate([boxes, more_boxes])
+        taught = np.concatenate([taught, np.zeros(len(more_photos), dtype=bool)])
         print(f"using {len(more_photos)} extra photos")
     if args.limit:
         train = rng.permutation(train)[: args.limit]
 
-    model = own.Finder()
+    model = own.Finder(outputs=own.OUTPUTS_EXTRA if args.teacher else own.OUTPUTS)
     if args.start_from:
         # The finder's U-Net part has the same layers as the cut-out model, so
         # all of that model's numbers fit. Only the finder's own last layer starts fresh.
@@ -290,7 +342,17 @@ def main() -> None:
         model.net.load_state_dict(saved)
         print(f"borrowed the cut-out model's layers from {args.start_from}")
     if args.carry_on:
-        model.load_state_dict(torch.load(args.carry_on, map_location="cpu", weights_only=True)["model"])
+        saved = torch.load(args.carry_on, map_location="cpu", weights_only=True)["model"]
+        had = saved["head.weight"].shape[0]
+        if had < model.head.out_channels:
+            # The saved finder has no face and other-thing pictures yet. Keep
+            # everything it knows; the two new pictures start out saying "nothing here".
+            weight, bias = model.head.weight.detach().clone(), model.head.bias.detach().clone()
+            weight[:had], bias[:had] = saved["head.weight"], saved["head.bias"]
+            weight[had:] *= 0.1
+            bias[had:] = -2.2
+            saved = {**saved, "head.weight": weight, "head.bias": bias}
+        model.load_state_dict(saved)
         print(f"carrying on from {args.carry_on}")
     else:
         # A fresh finder starts out saying "no thing here" almost everywhere, which is nearly always true.
@@ -313,13 +375,13 @@ def main() -> None:
         model.train()
         started = time.perf_counter()
         shuffled = train[rng.permutation(len(train))]
-        sums = {"total": 0.0, "centre": 0.0, "size": 0.0, "kind": 0.0}
+        sums = {"total": 0.0, "centre": 0.0, "extra": 0.0, "size": 0.0, "kind": 0.0}
         for step in range(steps_per_epoch):
             ids = np.sort(shuffled[step * args.batch : (step + 1) * args.batch])
             x, b = vary(photos[ids], boxes[ids], rng)
             heat, centres = targets(b)
             optimiser.zero_grad(set_to_none=True)
-            loss, parts = loss_fn(model(x.to(dev)), heat.to(dev), centres.to(dev))
+            loss, parts = loss_fn(model(x.to(dev)), heat.to(dev), centres.to(dev), torch.from_numpy(taught[ids]).to(dev))
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 10.0)
             optimiser.step()
@@ -337,6 +399,13 @@ def main() -> None:
         means = {k: v / steps_per_epoch for k, v in sums.items()}
         # One number to pick the best pass by: both finding things and not inventing them matter.
         both = 2 * val["found"] * val["right"] / max(val["found"] + val["right"], 1e-9)
+        faces = ""
+        if args.teacher:
+            # Faces count too when picking the best pass.
+            face_both = 2 * val["faces found"] * val["faces right"] / max(val["faces found"] + val["faces right"], 1e-9)
+            both = (both + face_both) / 2
+            faces = (f"  | faces: found {val['faces found']:.0%} of {val['faces']}, {val['faces right']:.0%} right"
+                     f"  | other things: found {val['things found']:.0%} of {val['things']}, {val['things right']:.0%} right")
         state = {"model": model.state_dict(), "size": own.SIZE, "epoch": epoch, "val": both}
         torch.save(state, args.out / "last.pt")
         marker = ""
@@ -346,7 +415,7 @@ def main() -> None:
             marker = "  saved"
         print(
             f"epoch {epoch:>2}/{args.epochs}  loss {means['total']:.3f} (centre {means['centre']:.2f}, size {means['size']:.3f}, kind {means['kind']:.2f})  "
-            f"found {val['found']:.0%} of things, {val['right']:.0%} of its boxes right, {val['per photo']:.1f} boxes per photo  "
+            f"found {val['found']:.0%} of things, {val['right']:.0%} of its boxes right, {val['per photo']:.1f} boxes per photo{faces}  "
             f"{seconds / 60:.1f} min{marker}",
             flush=True,
         )

@@ -25,6 +25,7 @@ Measured so far, always on photos the model never trained on:
 | Judge | agrees with the labels 87% of the time on hidden stickers; always answering "good" would get 70% |
 | Our own finder, round 1 (4,065 photos) | finds 43% of sticker-size things, 62% of its boxes are right |
 | Our own finder, round 2 (9,065 photos) | finds 47%, 64% of its boxes right. Florence-2 finds 82% on the same kind of photos. |
+| Our own finder, round 3 (adds faces from Florence-2's boxes) | finds 45%, 62% of its boxes right; about 1 face in 4 on held-back photos, 4 of 6 faces in a clear group selfie. Live on the site. |
 | Judge on our own encoder (browser version) | agrees with the labels 80% of the time |
 
 ### What is being worked on
@@ -44,9 +45,14 @@ models are about 16 MB each).
 3. **Next: the judge.** It was trained on stickers made from Florence-2's
    boxes and lets through bad ones made from our finder's looser boxes.
    Labelling stickers from the current chain is the fix.
-4. **Next: distillation** (`finder/teach.py`). Florence-2 has boxed the first
-   4,278 training photos (44,415 boxes, 851 faces). A third training round
-   will add those, mainly to bring back face stickers.
+4. **Distillation, round 3 done** (`finder/teach.py`, `--teacher`). Florence-2
+   boxed the first 4,278 training photos; 538 faces and 2,176 other things
+   became extra lessons. The finder paints two more "centre" pictures, for
+   faces and for other things, and is only marked on them where Florence-2
+   has looked. Faces were learned a little (few examples); "other things"
+   was not, and is switched off on the site.
+5. **Round 4, labelling now.** Florence-2 is boxing the 5,000 newer photos,
+   which should about triple the face examples.
 
 ### Known limits
 
@@ -187,6 +193,7 @@ uv run python -m finder.train_own --fetch 5000                         # round 2
 uv run python -m finder.train_own --carry-on runs/finder_224/best.pt --out runs/finder_224_more --epochs 30 --lr 5e-4
 
 uv run python -m finder.teach train                                    # Florence-2's boxes as lessons (distillation)
+uv run python -m finder.train_own --carry-on runs/finder_224_more/best.pt --teacher --out runs/finder_224_faces --epochs 20 --lr 3e-4   # round 3
 uv run python -m finder.own party.jpg                                  # draw what our finder sees
 uv run python -m pipeline.run party.jpg --own-finder                   # the whole chain with our finder
 ```

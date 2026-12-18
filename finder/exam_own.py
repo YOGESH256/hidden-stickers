@@ -67,13 +67,19 @@ def main() -> None:
     photos, boxes = load("exam")
     truths = [[(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2) for cx, cy, w, h, kind in photo if kind >= 0] for photo in boxes]
     model = own.load(args.model, dev)
-    ours = []
+    ours, extra = [], 0
     with torch.no_grad():
         for start in range(0, len(photos), 32):
             x = data.to_model_input(torch.from_numpy(np.ascontiguousarray(photos[start : start + 32])).to(dev))
             x = F.interpolate(x, size=(own.SIZE, own.SIZE), mode="bilinear", align_corners=False)
-            ours += [[g["box"] for g in found] for found in own.read_boxes(model(x))]
+            for found in own.read_boxes(model(x)):
+                # COCO has no boxes for faces or "other things", so those guesses
+                # cannot be marked right or wrong here: they are counted apart.
+                ours.append([g["box"] for g in found if g["kind"] < own.COCO])
+                extra += sum(g["kind"] >= own.COCO for g in found)
     print(f"{len(photos)} exam photos, {sum(len(t) for t in truths)} true things")
+    if extra:
+        print(f"(plus {extra / len(photos):.1f} face and other-thing boxes per photo, which this exam cannot mark)")
     show("our finder", tally(ours, truths))
 
     if args.florence:
