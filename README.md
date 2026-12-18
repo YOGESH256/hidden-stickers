@@ -45,7 +45,7 @@ models are about 16 MB each).
 2. **Browser version, released** (`site/`, Milestone 8). Finder, cut-out model
    and judge run in the visitor's browser. Tested in Chrome on the M1; not yet
    tested on phones, in Safari, or for sending a sticker through WhatsApp.
-3. **A small judge of our own, trained, not yet on the site**
+3. **A small judge of our own** (in the browser version on this branch)
    (`judge/distil.py`). The Mac judge scored 3,500 stickers and a small
    network learned to give the same scores from the sticker picture alone,
    so Florence-2 is not needed when it runs. The old site judge was trained
@@ -61,8 +61,9 @@ models are about 16 MB each).
    (1,343 face lessons in all). The finder got no better on held-back photos.
 6. **Generous finding** (`--generous`). The finder speaks up when less sure
    and also looks at four zoomed-in pieces of the photo. It finds more real
-   things and far more junk, so it is off by default until the site can show
-   the judge's best few first.
+   things and far more junk. In `pipeline/run.py` it is off by default; the
+   browser version uses it, with the small judge picking a gold row
+   (Milestone 8).
 
 ### Known limits
 
@@ -229,8 +230,8 @@ ONNX Runtime Web.
 
 ```sh
 uv sync --extra web
-uv run python -m judge.own               # the judge that reads through our cut-out model's encoder
-uv run python scripts/export_web.py      # writes site/models/: finder.onnx, cutter.onnx, judge.json, kinds.json
+uv run python -m judge.distil train      # the small judge (Milestone 4), if not trained yet
+uv run python scripts/export_web.py      # writes site/models/: finder.onnx, cutter.onnx, judge.onnx, kinds.json
 
 # the browser runtime (MIT licence), three files into site/ort/
 npm pack onnxruntime-web@1.31.1 && tar -xzf onnxruntime-web-1.31.1.tgz
@@ -240,10 +241,19 @@ uv run python scripts/serve_site.py      # try it at http://localhost:8010
 npx wrangler pages deploy site --project-name hidden-stickers   # Cloudflare Pages
 ```
 
-A visitor's first photo downloads about 46 MB once: finder 15.4, cut-out
-model 15.7 (both stored in 16 bits, checked to give the same exam score as
-32 bits) and the runtime 14.8. Measured in Chrome on the M1: 4 to 8 seconds
-per photo.
+A visitor's first photo downloads about 55 MB once: finder 15.4, cut-out
+model 15.7, judge 9.4 (all stored in 16 bits, checked to give the same
+answers as 32 bits) and the runtime 14.8. Measured in Chrome on the M1: 2 to
+6 seconds per photo.
+
+**The gold row.** The page finds generously: the finder looks at the whole
+photo and at four zoomed-in pieces of it, and speaks up when less sure. That
+finds more real things and far more junk. The small judge scores every
+sticker; the best three scoring 0.5 or more, and any others scoring 0.7 or
+more, are shown as the gold row. Everything else waits, best first, behind a
+"show more" button, so nothing is thrown away. On 53 hand-labelled photos
+this rule shows 79 stickers, 75% of them good (all stickers: 35% good), and
+every photo that has a good sticker has one in the judge's top three.
 
 `site/_headers` lets the browser use several processor cores. Safari cannot
 write WebP from a page, so there the stickers are saved as PNG.

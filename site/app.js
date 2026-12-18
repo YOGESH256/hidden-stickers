@@ -6,21 +6,30 @@
  *
  *   1. Find     finder.onnx  boxes the things in the photo        (finder/own.py)
  *   2. Cut out  cutter.onnx  keeps only the thing in each box     (cutout/train_boxed.py)
- *   3. Judge    cutter.onnx's second output + judge.json          (judge/own.py)
+ *   3. Judge    judge.onnx   scores every sticker, best first     (judge/distil.py)
  *   4. Finish   white edge, 512 x 512, WebP under 100 KB          (sticker/make.py)
+ *
+ * Finding is generous: many boxes, a lot of them junk. The judge sorts them,
+ * the best few are shown as the gold row, and the rest wait under "show more".
  *
  * The models are run by ONNX Runtime Web (the files in ort/). Nothing is
  * uploaded: the photo is read, cut and saved on this device.
  */
 
-const VERSION = "2"; // change when a model file changes, so browsers fetch the new one
+const VERSION = "3"; // change when a model file changes, so browsers fetch the new one
 
 // The same settings as the Python code. Keep the two in step.
 const SIZE = 512, MARGIN = 16, OUTLINE = 8, MAX_BYTES = 100000;            // sticker/make.py
-const FIND_SIZE = 224, GRID = 56, PASS_MARK = 0.3, MOST = 30;              // finder/own.py
+const FIND_SIZE = 224, GRID = 56, MOST = 30;                               // finder/own.py
+// Generous finding: speak up when less sure, and look at the whole photo and at four zoomed-in pieces of it.
+const GENEROUS_MARK = 0.2, EDGE = 0.02, SAME = 0.5;
+const WHOLE = [0, 0, 1, 1], PIECES = [[0, 0, 0.6, 0.6], [0.4, 0, 1, 0.6], [0, 0.4, 0.6, 1], [0.4, 0.4, 1, 1]];
 const LONGEST = 2048, MIN_SHARE = 0.008, MIN_SIDE = 96, SAME_BOX = 0.7;    // pipeline/run.py
 const ROOM = 0.08, MIN_SUBJECT = 0.05, KEEP_SCORE = 0.5, SAME_STICKER = 0.6;
 const CUT_SIZE = 128;                                                       // cutout/boxed.py
+const JUDGE_SIZE = 256;                                                     // judge/distil.py
+// The gold row: the best GOLD_MOST stickers scoring KEEP_SCORE or more, and any others the judge is surer of than GOLD_SURE.
+const GOLD_MOST = 3, GOLD_SURE = 0.7;
 
 const EMOJI = {
   person: "🧑", cat: "🐱", dog: "🐶", bird: "🐦", horse: "🐴", sheep: "🐑", cow: "🐮", elephant: "🐘", bear: "🐻",
@@ -129,10 +138,10 @@ function loadModels(say) {
       ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
       let got = 0;
       const count = n => { got += n; say("Loading the models… " + (got / 1e6).toFixed(0) + " MB"); };
-      const [finderBytes, cutterBytes, judge, kinds] = await Promise.all([
+      const [finderBytes, cutterBytes, judgeBytes, kinds] = await Promise.all([
         fetchBytes("models/finder.onnx?v=" + VERSION, count),
         fetchBytes("models/cutter.onnx?v=" + VERSION, count),
-        fetch("models/judge.json?v=" + VERSION).then(r => r.json()),
+        fetchBytes("models/judge.onnx?v=" + VERSION, count),
         fetch("models/kinds.json?v=" + VERSION).then(r => r.json()),
       ]);
       say("Starting the models…");
@@ -140,6 +149,7 @@ function loadModels(say) {
       const options = { executionProviders: ["wasm"] };
       const finder = await ort.InferenceSession.create(finderBytes, options);
       const cutter = await ort.InferenceSession.create(cutterBytes, options);
+      const judge = await ort.InferenceSession.create(judgeBytes, options);
       return { finder, cutter, judge, kinds };
     })();
     models.catch(() => { models = null; }); // a failed load can be tried again
@@ -149,18 +159,23 @@ function loadModels(say) {
 
 // ---------- step 1: find ----------
 
-async function find(photo, m) {
-  const small = resample(photo.c, 0, 0, photo.c.width, photo.c.height, FIND_SIZE, FIND_SIZE);
+/* One look at one part of the photo. `view` is that part as shares of the
+   photo: [left, top, right, bottom]. Gives boxes as shares of the view. */
+async function look(photo, view, m) {
+  const W = photo.c.width, H = photo.c.height;
+  const left = Math.round(view[0] * W), top = Math.round(view[1] * H);
+  const small = resample(photo.c, left, top, Math.round(view[2] * W) - left, Math.round(view[3] * H) - top, FIND_SIZE, FIND_SIZE);
   const out = (await m.finder.run({ picture: modelInput(small) })).answer.data;
-  const cells = GRID * GRID, kinds = m.kinds.length, W = photo.c.width, H = photo.c.height, found = [];
+  const cells = GRID * GRID, kinds = m.kinds.length, found = [];
   // The finder paints "is a thing centred here?" pictures. The first is for
-  // the 80 everyday kinds. A newer finder paints one more, for faces. (It
-  // paints a third, "other things", which it did not learn well: not used.)
-  const pictures = [{ at: 0, label: null }];
-  if (out.length >= (3 + kinds + 2) * cells) pictures.push({ at: (3 + kinds) * cells, label: "face" });
+  // the 80 everyday kinds. A newer finder paints two more: faces, and other things.
+  const pictures = [{ at: 0, label: null, sort: "coco" }];
+  if (out.length >= (3 + kinds + 2) * cells) {
+    pictures.push({ at: (3 + kinds) * cells, label: "face", sort: "face" }, { at: (3 + kinds + 1) * cells, label: "thing", sort: "thing" });
+  }
   for (const picture of pictures) for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
     const i = y * GRID + x, here = out[picture.at + i];
-    if (squash(here) <= PASS_MARK) continue;
+    if (squash(here) <= GENEROUS_MARK) continue;
     // Counts only if no neighbouring cell is surer: one answer per thing.
     let peak = true;
     for (let dy = -1; dy <= 1 && peak; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -172,12 +187,35 @@ async function find(photo, m) {
     for (let k = 1; k < kinds; k++) if (out[(3 + k) * cells + i] > out[(3 + kind) * cells + i]) kind = k;
     const cx = (x + 0.5) / GRID, cy = (y + 0.5) / GRID, w = squash(out[cells + i]), h = squash(out[2 * cells + i]);
     found.push({
-      sure: squash(here), label: picture.label || m.kinds[kind],
-      box: [Math.round(Math.max(0, cx - w / 2) * W), Math.round(Math.max(0, cy - h / 2) * H),
-            Math.round(Math.min(1, cx + w / 2) * W), Math.round(Math.min(1, cy + h / 2) * H)],
+      sure: squash(here), label: picture.label || m.kinds[kind], sort: picture.sort,
+      box: [Math.max(0, cx - w / 2), Math.max(0, cy - h / 2), Math.min(1, cx + w / 2), Math.min(1, cy + h / 2)],
     });
   }
   return found.sort((a, b) => b.sure - a.sure).slice(0, MOST);
+}
+
+/* The model only ever sees 224 pixels, so a small thing in the whole photo is
+   a blur; in a zoomed-in piece it is nearly twice as big. The whole photo is
+   still looked at, for the big things a piece would cut through. */
+async function find(photo, m, say) {
+  const W = photo.c.width, H = photo.c.height, views = [WHOLE, ...PIECES], found = [];
+  for (let n = 0; n < views.length; n++) {
+    say("Finding things… look " + (n + 1) + " of " + views.length); await paint();
+    const [l, t, r, b] = views[n];
+    for (const f of await look(photo, views[n], m)) {
+      const [bl, bt, br, bb] = f.box;
+      // A box touching an inside edge of a piece is a thing cut through: another view has it whole.
+      if ((bl < EDGE && l > 0) || (bt < EDGE && t > 0) || (br > 1 - EDGE && r < 1) || (bb > 1 - EDGE && b < 1)) continue;
+      found.push({ ...f, box: [l + bl * (r - l), t + bt * (b - t), l + br * (r - l), t + bb * (b - t)] });
+    }
+  }
+  // The same thing is seen in more than one view, often under two names
+  // ("cat" in one, "dog" in another): keep the surest box of each.
+  const kept = [];
+  for (const f of found.sort((a, b) => b.sure - a.sure)) {
+    if (!kept.some(k => k.sort === f.sort && overlap(k.box, f.box) >= SAME)) kept.push(f);
+  }
+  return kept.map(f => ({ sure: f.sure, label: f.label, box: [Math.round(f.box[0] * W), Math.round(f.box[1] * H), Math.round(f.box[2] * W), Math.round(f.box[3] * H)] }));
 }
 
 /* Drop boxes too small to make a sticker and boxes that repeat another.
@@ -371,17 +409,15 @@ function ground(alpha, frame, W, H) {
 
 // ---------- step 3: judge ----------
 
+/* How good a sticker is, 0 to 1. The small judge looks at the sticker itself. */
 async function judge(sticker, m) {
-  const side = m.judge.size, picture = makeCanvas(side, side);
+  const side = JUDGE_SIZE, picture = makeCanvas(side, side);
   picture.ctx.fillStyle = "rgb(128,128,128)"; // stickers are see-through; the model needs a solid picture
   picture.ctx.fillRect(0, 0, side, side);
   picture.ctx.imageSmoothingQuality = "high";
   picture.ctx.drawImage(sticker.c, 0, 0, side, side);
   const everywhere = new Float32Array(side * side).fill(2); // "the whole picture is the thing to look at"
-  const features = (await m.cutter.run({ picture: modelInput(picture, everywhere) }, ["features"])).features.data;
-  let total = m.judge.offset;
-  for (let i = 0; i < features.length; i++) total += (features[i] - m.judge.mean[i]) / m.judge.spread[i] * m.judge.weights[i];
-  return squash(total);
+  return squash((await m.judge.run({ picture: modelInput(picture, everywhere) })).score.data[0]);
 }
 
 // ---------- saving ----------
@@ -459,15 +495,14 @@ async function loadPhoto(file) {
   return resample(image, 0, 0, image.naturalWidth, image.naturalHeight, width, height);
 }
 
-async function makeStickers(file, options, say) {
+async function makeStickers(file, say) {
   const started = performance.now(), times = {};
   const clock = async (name, work) => { const t = performance.now(); const out = await work(); times[name] = (times[name] || 0) + performance.now() - t; return out; };
   const photo = await loadPhoto(file);
   const m = await clock("load", () => loadModels(say));
   const W = photo.c.width, H = photo.c.height;
 
-  say("Finding things…"); await paint();
-  const found = await clock("find", () => find(photo, m));
+  const found = await clock("find", () => find(photo, m, say));
   const regions = filterRegions(found, W, H);
 
   const candidates = [];
@@ -490,62 +525,81 @@ async function makeStickers(file, options, say) {
   }
   candidates.sort((a, b) => b.score - a.score);
   // Of stickers showing nearly the same part of the photo, the better one stays.
-  const unique = [];
+  const unique = [], repeats = [];
   for (const candidate of candidates) {
     const repeat = unique.some(other => {
       let shared = 0, together = 0;
       for (let i = 0; i < candidate.ground.length; i++) { shared += candidate.ground[i] & other.ground[i]; together += candidate.ground[i] | other.ground[i]; }
       return together && shared / together >= SAME_STICKER;
     });
-    if (!repeat) unique.push(candidate);
+    if (repeat) repeats.push({ label: candidate.label, box: candidate.box, score: candidate.score }); else unique.push(candidate);
   }
+  // Best first. The gold row is the best few the judge is happy with; the rest wait under "show more".
   const stickers = [];
   for (const candidate of unique) {
-    const kept = candidate.score >= KEEP_SCORE;
-    if (!kept && !options.all) continue;
+    say("Finishing " + (stickers.length + 1) + " of " + unique.length + "…");
+    const gold = candidate.score >= KEEP_SCORE && (stickers.length < GOLD_MOST || candidate.score >= GOLD_SURE);
     const blob = await clock("save", () => encode(candidate.sticker));
     const kind = blob.type === "image/webp" ? "webp" : "png";
     const name = "sticker_" + (stickers.length + 1) + "_" + candidate.label.replace(/[^a-z0-9]+/g, "_") + "." + kind;
-    stickers.push({ label: candidate.label, box: candidate.box, score: candidate.score, kept, blob, name, emoji: EMOJI[candidate.label] || "" });
+    stickers.push({ label: candidate.label, box: candidate.box, score: candidate.score, gold, blob, name, emoji: EMOJI[candidate.label] || "" });
   }
-  return { photo, width: W, height: H, found: found.length, stickers, times, seconds: (performance.now() - started) / 1000 };
+  return { photo, width: W, height: H, found: found.length, stickers, repeats, times, seconds: (performance.now() - started) / 1000 };
 }
 
 // ---------- the page ----------
 
 const $ = id => document.getElementById(id);
-let busy = false, last = null, urls = [];
+let busy = false, urls = [];
 
 function say(text, error) { $("summary").textContent = text; $("summary").className = error ? "error" : ""; }
+
+/* The download holds what is on show: the gold row, and the rest too once "show more" is open. */
+let zipTurn = 0;
+function fillZip(stickers) {
+  const zipLink = $("zip"), turn = ++zipTurn;
+  zipLink.hidden = true;
+  if (!stickers.length) return;
+  Promise.all(stickers.map(async s => ({ name: s.name, bytes: new Uint8Array(await s.blob.arrayBuffer()) }))).then(files => {
+    if (turn !== zipTurn) return; // "show more" was pressed again meanwhile: a newer download is on its way
+    const url = URL.createObjectURL(zip(files));
+    urls.push(url); zipLink.href = url; zipLink.download = "stickers.zip"; zipLink.hidden = false;
+  });
+}
+
+function showMore(result, open) {
+  const gold = result.stickers.filter(s => s.gold), rest = result.stickers.length - gold.length;
+  $("sheet").classList.toggle("open", open);
+  $("boxes").classList.toggle("open", open);
+  const more = $("more");
+  more.hidden = rest === 0;
+  more.textContent = open ? "Show fewer" : "Show " + rest + " more";
+  more.setAttribute("aria-expanded", open);
+  more.onclick = () => showMore(result, !open);
+  fillZip(open ? result.stickers : gold);
+}
 
 function render(result) {
   const grid = $("grid"), boxes = $("boxes");
   grid.replaceChildren(); boxes.replaceChildren();
   urls.forEach(url => URL.revokeObjectURL(url)); urls = [];
-  const kept = result.stickers.filter(s => s.kept);
+  const gold = result.stickers.filter(s => s.gold), rest = result.stickers.length - gold.length;
   const png = result.stickers.some(s => s.blob.type !== "image/webp");
-  say(result.stickers.length
-    ? result.found + " things found, " + kept.length + (kept.length === 1 ? " sticker" : " stickers") + " kept · " + result.seconds.toFixed(0) + " s"
-    : "No stickers found in this photo. Try one with clearer, larger things in it.");
+  const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+  say(!result.stickers.length ? "No stickers found in this photo. Try one with clearer, larger things in it."
+    : (gold.length ? plural(gold.length, "gold sticker") : "No gold stickers this time") + (rest ? ", " + rest + " more to look through" : "") + " · " + result.seconds.toFixed(0) + " s");
   $("note").textContent = png ? "This browser cannot save WebP, so the stickers are PNG files." : "";
   $("empty").hidden = result.stickers.length > 0;
-  $("zip").hidden = kept.length === 0;
-  if (kept.length) {
-    Promise.all(kept.map(async s => ({ name: s.name, bytes: new Uint8Array(await s.blob.arrayBuffer()) }))).then(files => {
-      const url = URL.createObjectURL(zip(files));
-      urls.push(url); $("zip").href = url; $("zip").download = "stickers.zip";
-    });
-  }
   result.stickers.forEach((s, n) => {
     const box = document.createElement("div");
-    box.className = "box" + (s.kept ? "" : " dropped");
+    box.className = "box" + (s.gold ? "" : " extra");
     box.style.cssText = "left:" + s.box[0] / result.width * 100 + "%;top:" + s.box[1] / result.height * 100 + "%;width:" +
       (s.box[2] - s.box[0]) / result.width * 100 + "%;height:" + (s.box[3] - s.box[1]) / result.height * 100 + "%";
     const tag = document.createElement("i"); tag.textContent = n + 1; box.append(tag); boxes.append(box);
 
     const url = URL.createObjectURL(s.blob); urls.push(url);
     const card = document.createElement("div");
-    card.className = "sticker in" + (s.kept ? "" : " dropped");
+    card.className = "sticker in" + (s.gold ? " gold" : " extra");
     card.style.setProperty("--tilt", ((n * 37) % 9 - 4) + "deg"); card.style.setProperty("--n", n);
     const art = document.createElement("a"); art.className = "art"; art.download = s.name; art.href = url; art.title = "Tap to save";
     const num = document.createElement("span"); num.className = "num"; num.textContent = n + 1;
@@ -555,22 +609,24 @@ function render(result) {
     const meta = document.createElement("div"); meta.className = "meta";
     const meter = document.createElement("span"); meter.className = "meter"; meter.title = "Judge score " + s.score.toFixed(2);
     const fill = document.createElement("b"); fill.style.width = Math.round(s.score * 100) + "%"; meter.append(fill);
-    const score = document.createElement("span"); score.textContent = (s.kept ? "judge " : "rejected ") + s.score.toFixed(2);
+    const score = document.createElement("span"); score.textContent = "judge " + s.score.toFixed(2);
     const size = document.createElement("span"); size.textContent = Math.round(s.blob.size / 1000) + " KB";
     meta.append(meter, score, size);
     card.append(art, name, meta); grid.append(card);
     const light = on => { card.classList.toggle("lit", on); box.classList.toggle("lit", on); };
     for (const el of [card, box]) { el.onmouseenter = () => light(true); el.onmouseleave = () => light(false); }
   });
+  // With no gold sticker there is nothing to hold back for: show everything.
+  showMore(result, gold.length === 0);
 }
 
-async function make(file, options) {
+async function make(file) {
   if (busy || !file) return null;
-  busy = true; last = file;
-  $("grid").replaceChildren(); $("boxes").replaceChildren(); $("zip").hidden = true; $("empty").hidden = true; $("note").textContent = "";
+  busy = true;
+  $("grid").replaceChildren(); $("boxes").replaceChildren(); $("zip").hidden = true; $("more").hidden = true; $("empty").hidden = true; $("note").textContent = "";
   $("frame").classList.add("busy");
   try {
-    const result = await makeStickers(file, options || { all: $("all").checked }, text => say(text));
+    const result = await makeStickers(file, text => say(text));
     $("photo").src = result.photo.c.toDataURL("image/jpeg", 0.85); $("photo").hidden = false; $("invite").hidden = true;
     render(result);
     return result;
@@ -598,7 +654,6 @@ function start() {
   drop.ondragleave = () => drop.classList.remove("over");
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); go(e.dataTransfer.files[0]); };
   document.onpaste = e => go([...e.clipboardData.files][0]);
-  $("all").onchange = () => { if (last) make(last).catch(() => {}); };
 }
 
 window.HiddenStickers = { make };

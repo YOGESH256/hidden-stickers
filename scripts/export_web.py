@@ -9,15 +9,15 @@ layers and numbers that other programs can run, including a browser.
 Written into site/models/:
 
     finder.onnx   our finder (finder/own.py): photo in, grid of answers out
-    cutter.onnx   our box-aware cut-out model, with a second output: the
-                  1,984 numbers the judge reads (judge/own.py)
-    judge.json    the judge's own numbers: one weight per feature
+    cutter.onnx   our box-aware cut-out model: photo and box in, shape out
+    judge.onnx    our small judge (judge/distil.py): sticker in, score out
     kinds.json    the finder's 80 names, in order
 
-Every number in the two .onnx files is stored in 16 bits instead of 32,
-which halves them to about 16 MB each. Cloudflare Pages accepts files up to
-25 MB. This script checks what that costs by running the same pictures
-through PyTorch and through the 16-bit files, and prints both results.
+Every number in the .onnx files is stored in 16 bits instead of 32, which
+halves them (finder and cutter about 16 MB each, judge about 9 MB).
+Cloudflare Pages accepts files up to 25 MB. This script checks what that
+costs by running the same pictures through PyTorch and through the 16-bit
+files, and prints both results.
 """
 
 import json
@@ -38,15 +38,26 @@ from cutout import boxed  # noqa: E402
 from cutout.predict import load_model  # noqa: E402
 from cutout.train_boxed import to_input  # noqa: E402
 from finder import own as finder  # noqa: E402
-from judge import own as judge_own  # noqa: E402
+from judge import distil  # noqa: E402
 from judge.collect import ITEMS  # noqa: E402
 from judge.label import read_labels  # noqa: E402
-from judge.model import Judge  # noqa: E402
 
 OUT = ROOT / "site" / "models"
 CUTTER = ROOT / "runs" / "boxed_128" / "best.pt"
 FINDER = ROOT / "runs" / "finder_224_faces" / "best.pt"  # round 3: also finds faces
+JUDGE = distil.OUT  # runs/judge/judge_small.pt
 CPU = torch.device("cpu")
+
+
+class JudgeScore(torch.nn.Module):
+    """The small judge with only its score: the part that guesses Florence-2's numbers was a training aid."""
+
+    def __init__(self, model: distil.SmallJudge):
+        super().__init__()
+        self.model = model
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.model.score(self.model.seen(x))[:, 0]
 
 
 def export(model: torch.nn.Module, example: torch.Tensor, name: str, outputs: list[str], any_size: bool) -> Path:
@@ -93,16 +104,16 @@ def main() -> None:
     )
     print(f"  same boxes as PyTorch on {same} of {len(pictures)} photos; {per:.2f} s per photo on one processor thread")
 
-    print("cut-out model, with the judge's eyes:")
+    print("cut-out model:")
     net, size = load_model(CUTTER, CPU)
-    eyes = judge_own.CutterWithEyes(net).eval()
-    cut_path = export(eyes, torch.zeros(1, 4, size, size), "cutter", ["answer", "features"], any_size=True)
+    net = net.eval()
+    cut_path = export(net, torch.zeros(1, 4, size, size), "cutter", ["answer"], any_size=True)
     run = session(cut_path)
     exam_photos, exam_boxes, strength = boxed.load("exam")
     x = to_input(np.asarray(exam_photos[:300]), np.asarray(exam_boxes[:300]), CPU)
     truth = np.asarray(strength[:300]) > 127
     with torch.no_grad():
-        ours = eyes(x)[0].numpy()
+        ours = net(x).numpy()
     started = time.perf_counter()
     theirs = np.concatenate([run.run(["answer"], {"picture": x[n : n + 1].numpy()})[0] for n in range(len(x))])
     per = (time.perf_counter() - started) / len(x)
@@ -114,28 +125,22 @@ def main() -> None:
     print(f"  cut-out exam on 300 boxed things: PyTorch {iou(ours):.4f}, browser file {iou(theirs):.4f}; {per:.2f} s per cut-out on one thread")
 
     print("judge:")
-    saved = Judge.load(judge_own.OUT)
-    labels = read_labels()[:60]
-    stickers = [Image.open(ITEMS / f"{name}.webp").convert("RGBA") for name, _ in labels]
-    x = judge_own.sticker_input(stickers)
+    small = JudgeScore(distil.Small.load(JUDGE, CPU).model).eval()
+    judge_path = export(small, torch.zeros(1, 4, distil.SIZE, distil.SIZE), "judge", ["score"], any_size=False)
+    run = session(judge_path)
+    labels = read_labels()[-200:]  # the newest: stickers from generous finding
+    pictures = np.stack([distil.small_picture(Image.open(ITEMS / f"{name}.webp").convert("RGBA")) for name, _ in labels])
+    x = distil.to_input(pictures, CPU)
     with torch.no_grad():
-        ours = saved.score_features(eyes(x)[1].numpy())
+        ours = torch.sigmoid(small(x)).numpy()
     started = time.perf_counter()
-    feats = np.concatenate([run.run(["features"], {"picture": x[n : n + 1].numpy()})[0] for n in range(len(x))])
+    theirs = np.concatenate([run.run(["score"], {"picture": x[n : n + 1].numpy()})[0] for n in range(len(x))])
     per = (time.perf_counter() - started) / len(x)
-    theirs = saved.score_features(feats)
+    theirs = 1 / (1 + np.exp(-theirs))
     flipped = int(((ours >= 0.5) != (theirs >= 0.5)).sum())
     print(f"  on {len(x)} stickers: biggest score difference from PyTorch {np.abs(ours - theirs).max():.3f}, keep/drop answers changed: {flipped}; {per:.2f} s per sticker on one thread")
-    numbers = {
-        "size": judge_own.SIZE,
-        "mean": [round(float(v), 5) for v in saved.mean],
-        "spread": [round(float(v), 5) for v in saved.spread],
-        "weights": [round(float(v), 6) for v in saved.weights],
-        "offset": round(float(saved.offset), 6),
-    }
-    (OUT / "judge.json").write_text(json.dumps(numbers))
+    (OUT / "judge.json").unlink(missing_ok=True)  # the old judge's numbers: no longer used
     (OUT / "kinds.json").write_text(json.dumps(finder.KINDS[: finder.COCO]))
-    print(f"  site/models/judge.json  {(OUT / 'judge.json').stat().st_size / 1e3:.0f} KB")
     for old in ("cutter.half.onnx", "finder.half.onnx"):
         (OUT / old).unlink(missing_ok=True)
 

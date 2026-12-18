@@ -47,25 +47,16 @@
   .box { position: absolute; border: 2px solid var(--pink); border-radius: 4px; transition: box-shadow .15s, background .15s; }
   .box i { position: absolute; top: -2px; left: -2px; font: 800 11px var(--round); background: var(--pink); color: #fff;
            padding: 1px 6px; border-radius: 4px 0 6px 0; }
-  .box.dropped { border-color: rgb(255 255 255 / .6); border-style: dashed; }
-  .box.dropped i { background: #7b7268; }
+  /* Boxes of stickers outside the gold row: only drawn once "show more" is open. */
+  .box.extra { display: none; border-color: rgb(255 255 255 / .6); border-style: dashed; }
+  .box.extra i { background: #7b7268; }
+  #boxes.open .box.extra { display: block; }
   .box.lit { background: rgb(255 210 63 / .28); box-shadow: 0 0 0 3px var(--yellow); z-index: 1; }
   .scan { position: absolute; left: 0; right: 0; height: 26%; top: 0; transform: translateY(-110%); pointer-events: none; display: none;
           background: linear-gradient(to bottom, transparent, rgb(255 46 122 / .32) 85%, #ff2e7a 99%, transparent); }
   .busy .scan { display: block; animation: sweep 1.7s linear infinite; }
   @keyframes sweep { to { transform: translateY(400%); } }
 
-  .options { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 26px 2px 0; align-items: center; }
-  .seg { display: inline-flex; background: var(--sheet); border: 1.5px solid var(--line); border-radius: 12px; padding: 3px; }
-  .seg button { border: 0; background: none; color: var(--soft); font: 700 13px var(--round); padding: 6px 12px; border-radius: 9px; cursor: pointer; }
-  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-  .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font: 600 13px var(--round); color: var(--soft); }
-  .switch input { appearance: none; width: 34px; height: 20px; border-radius: 99px; background: var(--line); position: relative;
-                  margin: 0; cursor: pointer; transition: background .15s; }
-  .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
-                         background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); transition: left .15s; }
-  .switch input:checked { background: var(--mint); }
-  .switch input:checked::after { left: 16px; }
   :focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 
   /* Right: the sticker sheet. */
@@ -91,9 +82,17 @@
   .sticker .meta { font-size: 12px; color: var(--soft); display: flex; justify-content: center; align-items: center; gap: 8px; }
   .meter { width: 44px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
   .meter b { display: block; height: 100%; background: var(--mint); border-radius: 99px; }
-  .sticker.dropped img { filter: grayscale(1) opacity(.5); }
-  .sticker.dropped .num { background: #7b7268; }
-  .sticker.dropped .meter b { background: #b3a99b; }
+  /* The gold row is always on show. The rest appear once "show more" is open. */
+  .sticker.gold .num { background: #c98a00; }
+  .sticker.gold .num::before { content: "\2605  "; }
+  .sticker.extra { display: none; }
+  .sheet.open .sticker.extra { display: block; }
+  .sticker.extra .num { background: #7b7268; }
+  .sticker.extra .meter b { background: #b3a99b; }
+  #more { display: block; margin: 18px auto 0; font: 800 13px var(--round); color: var(--ink); background: none; cursor: pointer;
+          border: 1.5px solid var(--line); border-radius: 12px; padding: 9px 18px; }
+  #more:hover { border-color: var(--ink); }
+  #more[hidden] { display: none; }
   .sticker.in { animation: land .45s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(var(--n) * 70ms); }
   @keyframes land { from { opacity: 0; transform: translateY(-26px) scale(.8) rotate(8deg); } }
   .empty { display: grid; place-items: center; min-height: 330px; color: var(--soft); text-align: center; font: 600 14px var(--round); }

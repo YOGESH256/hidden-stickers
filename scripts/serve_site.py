@@ -28,10 +28,10 @@ TEST_SCRIPT = """<script>
   const asDataUrl = blob => new Promise(done => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(blob); });
   try {
     const blob = await (await fetch('/photos/' + name)).blob();
-    const result = await HiddenStickers.make(new File([blob], name), {all: true});
+    const result = await HiddenStickers.make(new File([blob], name));
     const stickers = [];
-    for (const s of result.stickers) stickers.push({label: s.label, box: s.box, score: s.score, kept: s.kept, name: s.name, type: s.blob.type, size: s.blob.size, data: await asDataUrl(s.blob)});
-    await send({found: result.found, width: result.width, height: result.height, seconds: result.seconds, times: result.times,
+    for (const s of result.stickers) stickers.push({label: s.label, box: s.box, score: s.score, gold: s.gold, name: s.name, type: s.blob.type, size: s.blob.size, data: await asDataUrl(s.blob)});
+    await send({found: result.found, repeats: result.repeats, width: result.width, height: result.height, seconds: result.seconds, times: result.times,
                 threads: ort.env.wasm.numThreads, isolated: self.crossOriginIsolated, stickers});
     // The finished page as one file, to look at afterwards.
     document.querySelectorAll('#grid img').forEach((img, n) => { img.src = stickers[n].data; });
