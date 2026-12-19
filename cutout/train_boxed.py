@@ -3,6 +3,9 @@
     python -m cutout.boxed                                  # build the examples, once
     python -m cutout.train_boxed --start-from runs/mix_128/best.pt
 
+    python -m cutout.boxed --wobble                         # examples with boxes moved the way our finder moves them
+    python -m cutout.train_boxed --wobble --start-from runs/boxed_128/best.pt --out runs/boxed_128_wobble --epochs 5 --lr 3e-4
+
 Same U-Net, same loss and same training loop as train_mix.py. Two changes:
 
   * the model gets 4 numbers per pixel instead of 3: red, green, blue, and
@@ -44,8 +47,28 @@ def to_target(strength: np.ndarray, dev: torch.device) -> torch.Tensor:
     return torch.from_numpy(np.ascontiguousarray(strength)).to(dev).float().div(255).unsqueeze(1)
 
 
+class Examples:
+    """One or more piles of examples, numbered straight through: pile 0's first, then pile 1's, ..."""
+
+    def __init__(self, piles: list[tuple[np.ndarray, np.ndarray, np.ndarray]]):
+        self.piles = piles
+        self.starts = np.cumsum([0] + [len(pile[0]) for pile in piles])
+
+    def __len__(self) -> int:
+        return int(self.starts[-1])
+
+    def take(self, ids: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Photos, box layers and answers for these numbers (sorted)."""
+        got = []
+        for pile, start, end in zip(self.piles, self.starts[:-1], self.starts[1:]):
+            mine = ids[(ids >= start) & (ids < end)] - start
+            if len(mine):
+                got.append(tuple(part[mine] for part in pile))
+        return tuple(np.concatenate([g[k] for g in got]) for k in range(3))
+
+
 @torch.no_grad()
-def score(model: UNet, parts: tuple[np.ndarray, np.ndarray, np.ndarray], picks: np.ndarray, dev: torch.device) -> float:
+def score(model: UNet, examples: Examples, picks: np.ndarray, dev: torch.device) -> float:
     """Average IoU per example: of the pixels that either the model or the
     answer calls "the thing", the share both agree on. 1.0 is perfect.
 
@@ -53,12 +76,11 @@ def score(model: UNet, parts: tuple[np.ndarray, np.ndarray, np.ndarray], picks: 
     counts as much as a big one.
     """
     model.eval()
-    photos, boxes, strength = parts
     total = 0.0
     for start in range(0, len(picks), 64):
-        ids = np.sort(picks[start : start + 64])
-        guess = model(to_input(photos[ids], boxes[ids], dev)) > 0
-        truth = to_target(strength[ids], dev) > 0.5
+        photos, boxes, strength = examples.take(np.sort(picks[start : start + 64]))
+        guess = model(to_input(photos, boxes, dev)) > 0
+        truth = to_target(strength, dev) > 0.5
         hits = (guess & truth).sum(dim=(1, 2, 3)).float()
         union = (guess | truth).sum(dim=(1, 2, 3)).float().clamp(min=1)
         total += (hits / union).sum().item()
@@ -87,6 +109,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--start-from", type=Path, default=None, help="carry on from a saved model")
     parser.add_argument("--limit", type=int, default=None, help="use only this many examples (quick trial)")
+    parser.add_argument("--wobble", action="store_true", help="also learn from boxes moved the way our finder moves them (python -m cutout.boxed --wobble first)")
     parser.add_argument("--out", type=Path, default=data.ROOT / "runs" / "boxed_128")
     args = parser.parse_args()
 
@@ -95,10 +118,16 @@ def main() -> None:
     rng = np.random.default_rng(args.seed)
     dev = data.device()
 
-    parts = boxed.load("train")
-    order = np.random.default_rng(args.seed).permutation(len(parts[0]))  # same split on every run
+    exact = boxed.load("train")
+    things = len(exact[0])
+    order = np.random.default_rng(args.seed).permutation(things)  # same split on every run
     n_held = max(1, int(len(order) * HELD_BACK))
     held, train = order[:n_held], order[n_held:]
+    examples = Examples([exact] + ([boxed.load("wobble_train")] if args.wobble else []))
+    # The wobbly pile holds copies of the same things, in the same order, one copy after the other:
+    # a thing held back is held back in every copy, so the check stays on things never learned from.
+    held_wobbly = np.concatenate([held + things * copy for copy in range(1, len(examples) // things)]) if args.wobble else held[:0]
+    train = np.concatenate([train + things * copy for copy in range(len(examples) // things)])
     if args.limit:
         train = train[: args.limit]
 
@@ -116,7 +145,11 @@ def main() -> None:
         f"{n_held} held back | {boxed.SIZE} px | {steps_per_epoch} steps per pass",
         flush=True,
     )
-    print(f"before any training: val IoU {score(model, parts, held, dev):.3f}", flush=True)
+    def check() -> str:
+        text = f"val IoU {score(model, examples, held, dev):.3f}"
+        return text + (f", with wobbly boxes {score(model, examples, held_wobbly, dev):.3f}" if args.wobble else "")
+
+    print(f"before any training: {check()}", flush=True)
 
     log_path = args.out / "log.csv"
     with log_path.open("w", newline="") as fh:
@@ -129,9 +162,9 @@ def main() -> None:
         shuffled = train[rng.permutation(len(train))]
         loss_sum = 0.0
         for step in range(steps_per_epoch):
-            ids = np.sort(shuffled[step * args.batch : (step + 1) * args.batch])
-            x = to_input(parts[0][ids], parts[1][ids], dev)
-            y = to_target(parts[2][ids], dev)
+            photos, boxes, strength = examples.take(np.sort(shuffled[step * args.batch : (step + 1) * args.batch]))
+            x = to_input(photos, boxes, dev)
+            y = to_target(strength, dev)
             if torch.rand(()) < 0.5:  # mirror half the batches: free extra variety
                 x, y = x.flip(-1), y.flip(-1)
             optimiser.zero_grad(set_to_none=True)
@@ -145,7 +178,9 @@ def main() -> None:
                 spent = time.perf_counter() - started
                 print(f"  pass {epoch}: {done:.0%} done, {spent / done * (1 - done) / 60:.0f} min left in this pass", flush=True)
 
-        val = score(model, parts, held, dev)
+        # With wobbly boxes the model is kept for how it does on those: that is what real use looks like.
+        val_exact = score(model, examples, held, dev)
+        val = score(model, examples, held_wobbly, dev) if args.wobble else val_exact
         seconds = time.perf_counter() - started
         mean_loss = loss_sum / steps_per_epoch
         state = {"model": model.state_dict(), "size": boxed.SIZE, "classes": 1, "inputs": 4, "epoch": epoch, "val": val}
@@ -155,7 +190,8 @@ def main() -> None:
             best = val
             torch.save(state, args.out / "best.pt")
             marker = "  saved"
-        print(f"epoch {epoch:>2}/{args.epochs}  loss {mean_loss:.3f}  val IoU {val:.3f}  {seconds / 60:.1f} min{marker}", flush=True)
+        shown = f"val IoU {val_exact:.3f}, with wobbly boxes {val:.3f}" if args.wobble else f"val IoU {val:.3f}"
+        print(f"epoch {epoch:>2}/{args.epochs}  loss {mean_loss:.3f}  {shown}  {seconds / 60:.1f} min{marker}", flush=True)
         with log_path.open("a", newline="") as fh:
             csv.writer(fh).writerow([epoch, f"{mean_loss:.4f}", f"{val:.4f}", f"{seconds:.1f}"])
     print(f"best val IoU {best:.3f} -> {args.out / 'best.pt'}")

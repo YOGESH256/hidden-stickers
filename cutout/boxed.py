@@ -46,6 +46,18 @@ MAX_PER_PHOTO = 8  # the biggest few things of a crowded photo are enough
 ROOM = 0.08  # room around the box when the model is used (same as pipeline/run.py)
 ROOM_RANGE = (0.02, 0.25)  # while training the room varies, so box placement need not be exact
 
+# Wobbly boxes. In real use the box comes from our finder, and its sides are off
+# by about an eighth of the thing's size (measured on the exam photos: spread
+# 0.124, no lean either way). A model that has only ever seen exact boxes
+# follows a wrong box faithfully, and cuts off whatever the box missed. So each
+# training thing is also shown with its box moved the way the finder moves it,
+# while the right answer stays the whole thing. Segment Anything trains the same way.
+WOBBLE = 0.125  # spread of each side's error, as a share of the thing's width or height
+WOBBLE_MOST = 0.3  # no side is moved further than this
+WOBBLE_COPIES = 3  # wobbly copies made of each training thing
+WOBBLE_ROOM_RANGE = (0.05, 0.35)  # more room than before: a box that falls short must still leave the thing in view
+WOBBLE_EXAM_ROOMS = (0.08, 0.15, 0.25)  # the exam is taken at each, to choose the room for real use
+
 Box = tuple[int, int, int, int]
 
 
@@ -145,6 +157,60 @@ def answer_sheet(thing: dict) -> Image.Image:
     return sheet
 
 
+def wobbly(box: Box, width: int, height: int, rng: np.random.Generator) -> Box:
+    """The box as our finder might have drawn it: every side off by a little, in or out."""
+    left, top, right, bottom = box
+    w, h = right - left, bottom - top
+    for _ in range(20):
+        dl, dt, dr, db = np.clip(rng.normal(0, WOBBLE, size=4), -WOBBLE_MOST, WOBBLE_MOST)
+        new = (max(0, round(left + dl * w)), max(0, round(top + dt * h)), min(width, round(right + dr * w)), min(height, round(bottom + db * h)))
+        if new[2] - new[0] >= 8 and new[3] - new[1] >= 8:
+            return new
+    return box
+
+
+def prepare_wobble() -> None:
+    """Wobbly-box examples: WOBBLE_COPIES of every training thing, and the exam things once per room."""
+    listed = things()
+    jobs = [("wobble_train", listed["train"], WOBBLE_COPIES, None)] + [(f"wobble_exam_{round(room * 100):02d}", listed["exam"], 1, room) for room in WOBBLE_EXAM_ROOMS]
+    for split, items, copies, fixed_room in jobs:
+        paths = cache_paths(split)
+        outside_path = data.CACHE / f"boxed_{split}_outside.npy"
+        if all(p.exists() for p in paths.values()) and outside_path.exists():
+            print(f"{split}: already prepared")
+            continue
+        # The exam's boxes wobble the same way whatever the room, so the rooms can be compared.
+        rng = np.random.default_rng(1 if fixed_room is None else 2)
+        count = len(items) * copies
+        photos = np.zeros((count, SIZE, SIZE, 3), dtype=np.uint8)
+        boxes = np.zeros((count, SIZE, SIZE), dtype=np.uint8)
+        strength = np.zeros((count, SIZE, SIZE), dtype=np.uint8)
+        outside = np.zeros(count, dtype=np.float32)  # how much of the thing is not in view, counted in the view's pixels
+        opened_name, opened = "", None
+        for n, thing in enumerate(items):
+            if thing["file"] != opened_name:
+                with Image.open(COCO / "val2017" / thing["file"]) as im:
+                    opened, opened_name = im.convert("RGB"), thing["file"]
+            whole = answer_sheet(thing)
+            total = float((np.asarray(whole) > 127).sum())
+            for copy in range(copies):
+                at = copy * len(items) + n  # copy 0 of every thing, then copy 1 of every thing, ...
+                box = wobbly(thing["box"], thing["width"], thing["height"], rng)
+                room = (fixed_room,) * 4 if fixed_room is not None else tuple(float(v) for v in rng.uniform(*WOBBLE_ROOM_RANGE, size=4))
+                frame = frame_for(box, thing["width"], thing["height"], room)
+                photos[at] = picture(opened, frame, SIZE)
+                boxes[at] = box_layer(box, frame, SIZE)
+                strength[at] = np.asarray(whole.resize((SIZE, SIZE), Image.Resampling.BILINEAR, box=frame))
+                seen = float((np.asarray(whole.crop(frame)) > 127).sum())
+                outside[at] = (total - seen) * SIZE * SIZE / max((frame[2] - frame[0]) * (frame[3] - frame[1]), 1)
+            if (n + 1) % 2000 == 0:
+                print(f"  {split}: {n + 1}/{len(items)}", flush=True)
+        for part, array in (("photos", photos), ("boxes", boxes), ("strength", strength)):
+            np.save(paths[part], array)
+        np.save(outside_path, outside)
+        print(f"{split}: {count} examples from {len(items)} things")
+
+
 def cache_paths(split: str) -> dict[str, Path]:
     return {part: data.CACHE / f"boxed_{split}_{SIZE}_{part}.npy" for part in ("photos", "boxes", "strength")}
 
@@ -189,8 +255,12 @@ def load(split: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def main() -> None:
-    argparse.ArgumentParser(description="Build box-aware training examples from COCO").parse_args()
+    parser = argparse.ArgumentParser(description="Build box-aware training examples from COCO")
+    parser.add_argument("--wobble", action="store_true", help="also build the examples with boxes moved the way our finder moves them")
+    args = parser.parse_args()
     prepare()
+    if args.wobble:
+        prepare_wobble()
 
 
 if __name__ == "__main__":
