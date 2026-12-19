@@ -22,3 +22,6 @@ site/ort/
 
 # Cloudflare deploy tool: local cache with account details
 .wrangler/
+
+# The bundle uploaded to Colab (code, lists and a trained finder; rebuilt when needed)
+colab/*.zip

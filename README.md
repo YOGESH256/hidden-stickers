@@ -29,6 +29,8 @@ Measured so far, always on photos the model never trained on:
 | Judge on our own encoder (browser version) | agrees with the labels 80% of the time |
 | Our own finder, round 4 (5,000 more photos boxed by Florence-2) | finds 46 to 47%, 60 to 62% right: no better than round 3, so not used |
 | Generous finding (pass mark 0.2, whole photo plus four zoomed-in pieces) | finds 64% instead of 45%, but only 26% of its boxes are right instead of 58%: it needs a judge behind it |
+| Cut-out model taught with wobbly boxes (`cutout/train_boxed.py --wobble`) | with boxes like our finder's, 80% good cut-outs instead of 62%; whole chain: 60% of real things become a good sticker instead of 55% |
+| Our own finder, Colab run 1 (29,000 photos) | finds 46%, 68% of its boxes right |
 | Judges on 272 hand-labelled stickers from generous finding, photos none of them learned from. "Order" is the chance a good sticker is scored above a bad one. | site judge 0.70, Mac judge 0.86, small judge (`judge/distil.py`) 0.82 |
 
 ### What is being worked on
@@ -158,6 +160,27 @@ uv run python -m cutout.train_boxed --start-from runs/mix_128/best.pt   # about 
 uv run python -m cutout.exam_boxed                                      # ours vs ours-with-box vs SAM
 ```
 
+**Wobbly boxes.** That model only ever saw exact boxes. In real use the box
+comes from our finder, whose sides are off by about an eighth of the thing's
+size, and the model followed a wrong box faithfully: a box that missed a
+cat's head gave a headless cat. So every training thing is now also shown
+three times with its box moved the way the finder moves it, while the right
+answer stays the whole thing (Segment Anything is trained the same way).
+
+```sh
+uv run python -m cutout.boxed --wobble                                  # the wobbly-box examples, once
+uv run python -m cutout.train_boxed --wobble --start-from runs/boxed_128/best.pt --out runs/boxed_128_wobble --epochs 5 --lr 3e-4
+uv run python -m cutout.exam_wobble runs/boxed_128/best.pt runs/boxed_128_wobble/best.pt
+```
+
+| On 1,487 held-back things | exact box | finder-like box |
+|---|---|---|
+| Before: good cut-outs (overlap 0.5 or more) | 93% | 62% |
+| After | 91% | 80% |
+
+In the whole chain on 500 held-back photos, the share of real sticker-size
+things that end up as a good sticker went from 55% to 60% (people: 67% to 75%).
+
 COCO's outlines are CC BY 4.0; its photos come from Flickr under mixed
 licences (https://cocodataset.org).
 
@@ -220,6 +243,15 @@ uv run python -m pipeline.run party.jpg --own-finder --generous        # many mo
 
 `--fetch` needs `annotations/instances_train2017.json` from the outlines zip
 unpacked into `data/coco/`.
+
+**On a rented graphics card.** `colab/finder_train.ipynb` runs the same
+training on Google Colab, where one pass over 29,000 photos takes 3 minutes
+(the M1: about 18). It needs a zip of this code, the lists in `data/coco/` and
+the finder to carry on from; `--half` does the sums in 16 bits and `--resume`
+carries on after a disconnect. `colab/speed_test.ipynb` times a machine first.
+The first run there (20,000 more photos, 30 passes) found 46% of things with
+68% of its boxes right, against 45% and 62% for round 3: the same number of
+right boxes per photo, a quarter fewer wrong ones.
 
 ## Milestone 8: the browser version (`site/`)
 

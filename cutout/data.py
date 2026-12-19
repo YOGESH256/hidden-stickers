@@ -29,8 +29,8 @@ SPLITS = {"trainval": "annotations/trainval.txt", "test": "annotations/test.txt"
 
 
 def device() -> torch.device:
-    """The Mac's GPU when it is there, otherwise the CPU."""
-    return torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    """A graphics card when there is one (Nvidia's on a rented machine, the Mac's own), otherwise the CPU."""
+    return torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
 
 def extract() -> None:

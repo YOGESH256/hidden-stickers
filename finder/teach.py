@@ -22,7 +22,6 @@ from PIL import Image
 
 from cutout import boxed, data
 
-from . import find as florence_finder
 from . import own
 from .train_own import MIN_SHARE, MIN_SIDE, MORE, MORE_LIST, listing, overlap
 
@@ -105,6 +104,8 @@ def main() -> None:
     print(f"{len(done)} photos already done, {len(files)} to go", flush=True)
     if not files:
         return
+    from . import find as florence_finder  # only here: reading saved lessons must not need Florence-2 installed
+
     dev = data.device()
     florence, processor = florence_finder.load(dev)
     started = time.perf_counter()

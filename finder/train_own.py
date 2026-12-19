@@ -8,6 +8,10 @@ More photos, when the finder has memorised the ones it has:
     python -m finder.train_own --fetch 5000       # download 5,000 more COCO photos and shrink them
     python -m finder.train_own --carry-on runs/finder_224/best.pt --out runs/finder_224_more --epochs 30 --lr 5e-4
 
+On a rented machine with an Nvidia card (colab/finder_train.ipynb): --half
+does the sums in 16 bits, which is much faster there, and --resume carries on
+from the last finished pass when the machine is taken away mid-run.
+
 Faces and other things COCO never boxes, learned from Florence-2 (round 3):
 
     python -m finder.teach train                  # save Florence-2's boxes for our first set of photos
@@ -76,29 +80,50 @@ def things_in(notes: dict) -> tuple[dict[int, dict], dict[int, list[tuple]]]:
     return photos, boxes
 
 
-def fetch(count: int, seed: int = 0) -> None:
+# Kinds that make the stickers people want most: people and animals (numbers into own.KINDS).
+LIVING = {0, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23}  # person, bird, cat, dog, horse, sheep, cow, elephant, bear, zebra, giraffe
+
+
+def download(names: list[str]) -> None:
+    """Fetch these photos of COCO's big training set, one file each, skipping those already here."""
+    import subprocess
+
+    MORE.mkdir(parents=True, exist_ok=True)
+    wanted = [name for name in names if not (MORE / name).exists()]
+    if wanted:
+        print(f"downloading {len(wanted)} photos...", flush=True)
+        config = "\n".join(f'url = "http://images.cocodataset.org/train2017/{name}"\noutput = "{MORE / name}"' for name in wanted)
+        subprocess.run(["curl", "--silent", "--fail", "--retry", "5", "--parallel", "--parallel-max", "16", "--config", "-"], input=config.encode(), check=False)
+
+
+def fetch_listed() -> None:
+    """On a fresh machine: download the extra photos the list already names, and shrink them."""
+    listed = json.loads(MORE_LIST.read_text())
+    download([item["file"] for item in listed])
+    missing = [item["file"] for item in listed if not (MORE / item["file"]).exists()]
+    if missing:
+        raise SystemExit(f"{len(missing)} of the listed photos could not be downloaded (first: {missing[0]}): run this again")
+    shrink("more", listed, MORE)
+
+
+def fetch(count: int, seed: int = 0, living: bool = False) -> None:
     """Pick `count` photos from COCO's big training set, download them and shrink them.
 
     Only photos with two or more sticker-size things are picked: photos with
-    several things in them are where the finder is weakest. The boxes for
+    several things in them are where the finder is weakest. With `living`,
+    a photo with a sticker-size person or animal also qualifies. The boxes for
     these photos are in the outlines file we already have; only the photos
     themselves are downloaded, one file each.
     """
-    import subprocess
-
     with (boxed.COCO / "annotations" / "instances_train2017.json").open() as f:
         photos, boxes = things_in(json.load(f))
-    busy = sorted(photo_id for photo_id, found in boxes.items() if len(found) >= 2)
+    busy = sorted(photo_id for photo_id, found in boxes.items() if len(found) >= 2 or (living and any(b[4] in LIVING for b in found)))
     already = {item["file"] for item in json.loads(MORE_LIST.read_text())} if MORE_LIST.exists() else set()
     fresh = [photo_id for photo_id in busy if photos[photo_id]["file_name"] not in already]
     picks = [fresh[i] for i in np.random.default_rng(seed).permutation(len(fresh))[:count]]
-    print(f"{len(busy)} photos in the big set have 2 or more sticker-size things; taking {len(picks)} new ones")
-    MORE.mkdir(parents=True, exist_ok=True)
+    print(f"{len(busy)} photos in the big set have 2 or more sticker-size things{' or a person or animal' if living else ''}; taking {len(picks)} new ones")
     names = [photos[photo_id]["file_name"] for photo_id in picks]
-    wanted = [name for name in names if not (MORE / name).exists()]
-    if wanted:
-        config = "\n".join(f'url = "http://images.cocodataset.org/train2017/{name}"\noutput = "{MORE / name}"' for name in wanted)
-        subprocess.run(["curl", "--silent", "--fail", "--retry", "5", "--parallel", "--parallel-max", "16", "--config", "-"], input=config.encode(), check=False)
+    download(names)
     listed = json.loads(MORE_LIST.read_text()) if MORE_LIST.exists() else []
     missing = 0
     for photo_id, name in zip(picks, names):
@@ -112,7 +137,7 @@ def fetch(count: int, seed: int = 0) -> None:
         listed.append({"file": name, "boxes": sorted(boxes[photo_id], key=lambda b: b[2] * b[3], reverse=True)[:MOST]})
     MORE_LIST.write_text(json.dumps(listed))
     print(f"downloaded {len(names) - missing} photos ({missing} failed); {len(listed)} extra photos in all")
-    shrink("more", listed, MORE)
+    fetch_listed()  # on a fresh machine the photos listed earlier are not here yet either
 
 
 def shrink(split: str, listed: list[dict], folder: Path) -> None:
@@ -160,12 +185,14 @@ def load(split: str) -> tuple[np.ndarray, np.ndarray]:
     return np.load(photo_path, mmap_mode="r"), np.load(box_path)
 
 
-def vary(photos: np.ndarray, boxes: np.ndarray, rng: np.random.Generator) -> tuple[torch.Tensor, np.ndarray]:
+def vary(photos: np.ndarray, boxes: np.ndarray, rng: np.random.Generator, dev: torch.device | None = None) -> tuple[torch.Tensor, np.ndarray]:
     """Free extra variety for one batch: cut out a random part of each photo, mirror half of them.
 
     The boxes are moved to match. A thing whose centre falls outside the cut
     is dropped; one that is cut through is clipped to what is still visible.
     Returns the pictures (ready for the model, on the processor) and the boxes.
+    With `dev` the shrinking is done on that graphics card and the pictures stay there:
+    a rented machine has few processor cores, and they would hold the card up.
     """
     pictures, boxes = [], boxes.copy()
     for n in range(len(photos)):
@@ -173,7 +200,8 @@ def vary(photos: np.ndarray, boxes: np.ndarray, rng: np.random.Generator) -> tup
         left, top = rng.uniform(0, 1 - w), rng.uniform(0, 1 - h)
         flip = rng.random() < 0.5
         x0, y0, x1, y1 = round(left * STORE), round(top * STORE), round((left + w) * STORE), round((top + h) * STORE)
-        part = torch.from_numpy(np.ascontiguousarray(photos[n, y0:y1, x0:x1])).permute(2, 0, 1)[None].float()
+        part = torch.from_numpy(np.ascontiguousarray(photos[n, y0:y1, x0:x1]))
+        part = (part.to(dev) if dev is not None else part).permute(2, 0, 1)[None].float()
         part = F.interpolate(part, size=(own.SIZE, own.SIZE), mode="bilinear", align_corners=False)
         pictures.append(part.flip(-1) if flip else part)
         b = boxes[n]
@@ -290,6 +318,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Train our own finder")
     parser.add_argument("--prepare", action="store_true", help="shrink the COCO photos and stop")
     parser.add_argument("--fetch", type=int, default=0, help="download this many more COCO photos, shrink them and stop")
+    parser.add_argument("--living", action="store_true", help="with --fetch: also take photos with a sticker-size person or animal, not only busy ones")
+    parser.add_argument("--fetch-listed", action="store_true", help="on a fresh machine: download the extra photos already in the list, shrink them and stop")
+    parser.add_argument("--half", action="store_true", help="16-bit sums on an Nvidia card: much faster there (no effect elsewhere)")
+    parser.add_argument("--resume", action="store_true", help="carry on from --out's last finished pass, if there is one")
     parser.add_argument("--carry-on", type=Path, default=None, help="one of our finders, to keep training it")
     parser.add_argument("--teacher", action="store_true", help="also learn faces and other things from Florence-2's boxes (finder/teach.py)")
     parser.add_argument("--epochs", type=int, default=30)
@@ -303,8 +335,11 @@ def main() -> None:
     if args.prepare:
         prepare()
         return
+    if args.fetch_listed:
+        fetch_listed()
+        return
     if args.fetch:
-        fetch(args.fetch, args.seed)
+        fetch(args.fetch, args.seed, args.living)
         return
 
     args.out.mkdir(parents=True, exist_ok=True)
@@ -386,24 +421,45 @@ def main() -> None:
         flush=True,
     )
 
+    half = args.half and dev.type == "cuda"
+    scaler = torch.amp.GradScaler("cuda", enabled=half)
+    on_card = dev if dev.type == "cuda" else None  # where vary() shrinks the pictures
     log_path = args.out / "log.csv"
-    with log_path.open("w", newline="") as fh:
-        csv.writer(fh).writerow(["epoch", "loss", "found", "right", "per_photo", "seconds"])
-    best = -1.0
-    for epoch in range(1, args.epochs + 1):
+    best, first = -1.0, 1
+    last = args.out / "last.pt"
+    kept = torch.load(last, map_location="cpu", weights_only=False) if args.resume and last.exists() else {}
+    if "optimiser" in kept:
+        if kept["plan"] != [args.epochs, steps_per_epoch, args.batch, args.lr]:
+            raise SystemExit(f"{last} was made with other settings (passes, photos, batch, lr): {kept['plan']}. Use the same ones, or another --out.")
+        model.load_state_dict(kept["model"])
+        optimiser.load_state_dict(kept["optimiser"])
+        schedule.load_state_dict(kept["schedule"])
+        scaler.load_state_dict(kept["scaler"])
+        rng.bit_generator.state = kept["rng"]
+        best, first = kept["best"], kept["epoch"] + 1
+        print(f"resuming after pass {kept['epoch']} of {args.epochs}", flush=True)
+    else:
+        with log_path.open("w", newline="") as fh:
+            csv.writer(fh).writerow(["epoch", "loss", "found", "right", "per_photo", "seconds"])
+    for epoch in range(first, args.epochs + 1):
         model.train()
         started = time.perf_counter()
         shuffled = train[rng.permutation(len(train))]
         sums = {"total": 0.0, "centre": 0.0, "extra": 0.0, "size": 0.0, "kind": 0.0}
         for step in range(steps_per_epoch):
             ids = np.sort(shuffled[step * args.batch : (step + 1) * args.batch])
-            x, b = vary(photos[ids], boxes[ids], rng)
+            x, b = vary(photos[ids], boxes[ids], rng, on_card)
             heat, centres = targets(b)
             optimiser.zero_grad(set_to_none=True)
-            loss, parts = loss_fn(model(x.to(dev)), heat.to(dev), centres.to(dev), torch.from_numpy(taught[ids]).to(dev))
-            loss.backward()
+            with torch.autocast("cuda", dtype=torch.float16, enabled=half):
+                answer = model(x.to(dev))
+            # The marking is done in 32 bits: in 16 bits "almost certain" rounds to "certain" and its log is infinite.
+            loss, parts = loss_fn(answer.float(), heat.to(dev), centres.to(dev), torch.from_numpy(taught[ids]).to(dev))
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimiser)
             torch.nn.utils.clip_grad_norm_(model.parameters(), 10.0)
-            optimiser.step()
+            scaler.step(optimiser)
+            scaler.update()
             schedule.step()
             sums["total"] += loss.item()
             for key, value in parts.items():
@@ -431,12 +487,16 @@ def main() -> None:
             faces = (f"  | faces: found {val['faces found']:.0%} of {val['faces']}, {val['faces right']:.0%} right"
                      f"  | other things: found {val['things found']:.0%} of {val['things']}, {val['things right']:.0%} right")
         state = {"model": model.state_dict(), "size": own.SIZE, "epoch": epoch, "val": both}
-        torch.save(state, args.out / "last.pt")
         marker = ""
         if both > best:
             best = both
             torch.save(state, args.out / "best.pt")
             marker = "  saved"
+        # last.pt also holds what --resume needs to carry on exactly where this pass ended.
+        resume = {"optimiser": optimiser.state_dict(), "schedule": schedule.state_dict(), "scaler": scaler.state_dict(),
+                  "rng": rng.bit_generator.state, "best": best, "plan": [args.epochs, steps_per_epoch, args.batch, args.lr]}
+        torch.save({**state, **resume}, args.out / "last.tmp")
+        (args.out / "last.tmp").replace(last)  # written whole or not at all: a machine taken away mid-save leaves the old one
         print(
             f"epoch {epoch:>2}/{args.epochs}  loss {means['total']:.3f} (centre {means['centre']:.2f}, size {means['size']:.3f}, kind {means['kind']:.2f})  "
             f"found {val['found']:.0%} of things, {val['right']:.0%} of its boxes right, {val['per photo']:.1f} boxes per photo{faces}  "
