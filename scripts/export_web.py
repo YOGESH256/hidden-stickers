@@ -43,7 +43,7 @@ from judge.collect import ITEMS  # noqa: E402
 from judge.label import read_labels  # noqa: E402
 
 OUT = ROOT / "site" / "models"
-CUTTER = ROOT / "runs" / "boxed_128" / "best.pt"
+CUTTER = ROOT / "runs" / "boxed_128_wobble" / "best.pt"  # box-aware, used to our finder's loose boxes
 FINDER = ROOT / "runs" / "finder_224_faces" / "best.pt"  # round 3: also finds faces
 JUDGE = distil.OUT  # runs/judge/judge_small.pt
 CPU = torch.device("cpu")

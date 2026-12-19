@@ -51,8 +51,10 @@ MIN_SUBJECT = 0.05  # skip a crop where less than this share is kept
 KEEP_SCORE = 0.5  # the judge's pass mark, 0.0 to 1.0
 SAME_STICKER = 0.6  # two stickers covering this much of the same ground are one
 
-# Our own cutter: the box-aware model when it has been trained, else the plain one.
-BOXED = data.ROOT / "runs" / "boxed_128" / "best.pt"
+# Our own cutter: the newest that has been trained. Box-aware and used to our finder's
+# loose boxes (train_boxed.py --wobble), else box-aware, else the plain one.
+WOBBLE = data.ROOT / "runs" / "boxed_128_wobble" / "best.pt"
+BOXED = WOBBLE if WOBBLE.exists() else data.ROOT / "runs" / "boxed_128" / "best.pt"
 CUTTER = BOXED if BOXED.exists() else data.ROOT / "runs" / "mix_128" / "best.pt"
 JUDGE = data.ROOT / "runs" / "judge" / "judge.pt"
 
