@@ -76,18 +76,23 @@ class Finder(nn.Module):
         self.net = UNet(num_classes=1)
         self.head = nn.Conv2d(128, outputs, 1)  # 128 numbers describe each grid cell at this depth
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, deep: bool = False) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        """With `deep`, also gives the picture as it stands at the bottom of the way down:
+        512 numbers for each square of a 14 x 14 grid. That is what a teacher's way of
+        seeing is compared with while training (train_own.py --hint)."""
         skips = []
         for i, layer in enumerate(self.net.down):
             x = layer(x)
             if i < len(self.net.down) - 1:
                 skips.append(x)
                 x = F.max_pool2d(x, 2)
+        bottom = x
         for layer in self.net.up[:2]:  # 14 -> 28 -> 56 cells across
             skip = skips.pop()
             x = F.interpolate(x, size=skip.shape[-2:], mode="bilinear", align_corners=False)
             x = layer(torch.cat([x, skip], dim=1))
-        return self.head(x)  # shape: (photos, 83, 56, 56)
+        answer = self.head(x)  # shape: (photos, 83, 56, 56)
+        return (answer, bottom) if deep else answer
 
 
 def read_boxes(answer: torch.Tensor, pass_mark: float = PASS_MARK, most: int = 30) -> list[list[dict]]:

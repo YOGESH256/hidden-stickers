@@ -12,6 +12,10 @@ On a rented machine with an Nvidia card (colab/finder_train.ipynb): --half
 does the sums in 16 bits, which is much faster there, and --resume carries on
 from the last finished pass when the machine is taken away mid-run.
 
+A second lesson, in seeing: --hint 10 also shows every picture to Florence-2 and
+asks the finder to describe it the way Florence-2 does (finder/teach.py, Eyes).
+--probe times a few steps and says how long the whole run would take.
+
 Faces and other things COCO never boxes, learned from Florence-2 (round 3):
 
     python -m finder.teach train                  # save Florence-2's boxes for our first set of photos
@@ -322,6 +326,8 @@ def main() -> None:
     parser.add_argument("--fetch-listed", action="store_true", help="on a fresh machine: download the extra photos already in the list, shrink them and stop")
     parser.add_argument("--half", action="store_true", help="16-bit sums on an Nvidia card: much faster there (no effect elsewhere)")
     parser.add_argument("--resume", action="store_true", help="carry on from --out's last finished pass, if there is one")
+    parser.add_argument("--hint", type=float, default=0.0, help="weight of the lesson in seeing from Florence-2 (0: none)")
+    parser.add_argument("--probe", action="store_true", help="time a few steps, say how long the whole run would take, and stop")
     parser.add_argument("--carry-on", type=Path, default=None, help="one of our finders, to keep training it")
     parser.add_argument("--teacher", action="store_true", help="also learn faces and other things from Florence-2's boxes (finder/teach.py)")
     parser.add_argument("--epochs", type=int, default=30)
@@ -412,7 +418,16 @@ def main() -> None:
         # A fresh finder starts out saying "no thing here" almost everywhere, which is nearly always true.
         torch.nn.init.constant_(model.head.bias[0], -2.2)
     model.to(dev)
-    optimiser = torch.optim.Adam(model.parameters(), lr=args.lr)
+    eyes = adapter = None
+    learners = list(model.parameters())
+    if args.hint:
+        from . import teach
+
+        eyes = teach.Eyes(dev)
+        # Translates the finder's 512 numbers per square into Florence-2's 768. A training aid: it is not part of the finder.
+        adapter = torch.nn.Conv2d(model.net.down[-1][-3].out_channels, eyes.NUMBERS, 1).to(dev)
+        learners += list(adapter.parameters())
+    optimiser = torch.optim.Adam(learners, lr=args.lr)
     steps_per_epoch = math.ceil(len(train) / args.batch)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimiser, max_lr=args.lr, total_steps=args.epochs * steps_per_epoch, pct_start=0.1)
     print(
@@ -427,34 +442,43 @@ def main() -> None:
     log_path = args.out / "log.csv"
     best, first = -1.0, 1
     last = args.out / "last.pt"
-    kept = torch.load(last, map_location="cpu", weights_only=False) if args.resume and last.exists() else {}
+    kept = torch.load(last, map_location="cpu", weights_only=False) if args.resume and last.exists() and not args.probe else {}
+    plan = [args.epochs, steps_per_epoch, args.batch, args.lr] + ([args.hint] if args.hint else [])
     if "optimiser" in kept:
-        if kept["plan"] != [args.epochs, steps_per_epoch, args.batch, args.lr]:
+        if kept["plan"] != plan:
             raise SystemExit(f"{last} was made with other settings (passes, photos, batch, lr): {kept['plan']}. Use the same ones, or another --out.")
         model.load_state_dict(kept["model"])
+        if adapter is not None:
+            adapter.load_state_dict(kept["adapter"])
         optimiser.load_state_dict(kept["optimiser"])
         schedule.load_state_dict(kept["schedule"])
         scaler.load_state_dict(kept["scaler"])
         rng.bit_generator.state = kept["rng"]
         best, first = kept["best"], kept["epoch"] + 1
         print(f"resuming after pass {kept['epoch']} of {args.epochs}", flush=True)
-    else:
+    elif not args.probe:
         with log_path.open("w", newline="") as fh:
             csv.writer(fh).writerow(["epoch", "loss", "found", "right", "per_photo", "seconds"])
     for epoch in range(first, args.epochs + 1):
         model.train()
         started = time.perf_counter()
         shuffled = train[rng.permutation(len(train))]
-        sums = {"total": 0.0, "centre": 0.0, "extra": 0.0, "size": 0.0, "kind": 0.0}
+        sums = {"total": 0.0, "centre": 0.0, "extra": 0.0, "size": 0.0, "kind": 0.0, "hint": 0.0}
         for step in range(steps_per_epoch):
             ids = np.sort(shuffled[step * args.batch : (step + 1) * args.batch])
             x, b = vary(photos[ids], boxes[ids], rng, on_card)
             heat, centres = targets(b)
             optimiser.zero_grad(set_to_none=True)
+            x = x.to(dev)
             with torch.autocast("cuda", dtype=torch.float16, enabled=half):
-                answer = model(x.to(dev))
+                answer, bottom = model(x, deep=True)
+                seen = adapter(bottom) if adapter is not None else None
             # The marking is done in 32 bits: in 16 bits "almost certain" rounds to "certain" and its log is infinite.
             loss, parts = loss_fn(answer.float(), heat.to(dev), centres.to(dev), torch.from_numpy(taught[ids]).to(dev))
+            if eyes is not None:
+                hint = F.smooth_l1_loss(seen.float().contiguous(), eyes.describe(x))
+                loss = loss + args.hint * hint
+                parts["hint"] = hint.item()
             scaler.scale(loss).backward()
             scaler.unscale_(optimiser)
             torch.nn.utils.clip_grad_norm_(model.parameters(), 10.0)
@@ -464,11 +488,26 @@ def main() -> None:
             sums["total"] += loss.item()
             for key, value in parts.items():
                 sums[key] += value
+            if args.probe:
+                # Time 30 steps after 5 to warm up (fewer when a pass is shorter than that), then stop: nothing is saved.
+                at = (epoch - first) * steps_per_epoch + step
+                if at in (5, 35) or at == args.epochs * steps_per_epoch - 1:
+                    if dev.type == "cuda":
+                        torch.cuda.synchronize()
+                    if at == 5:
+                        probe_started = time.perf_counter()
+                    else:
+                        per_step = (time.perf_counter() - probe_started) / (at - 5)
+                        hours = per_step * steps_per_epoch * args.epochs / 3600
+                        print(f"probe: {args.batch / per_step:.0f} photos a second; {args.epochs} passes would take about {hours:.1f} hours of training", flush=True)
+                        return
             if (step + 1) % 100 == 0:
                 done = (step + 1) / steps_per_epoch
                 spent = time.perf_counter() - started
                 print(f"  pass {epoch}: {done:.0%} done, {spent / done * (1 - done) / 60:.0f} min left in this pass", flush=True)
 
+        if args.probe:
+            continue  # a probe only times the steps: no marking, nothing saved
         val = score(model, photos, boxes, held, dev)
         if len(face_held) > len(held):
             # COCO's kinds are still checked on the first held-back photos only: an
@@ -494,18 +533,22 @@ def main() -> None:
             marker = "  saved"
         # last.pt also holds what --resume needs to carry on exactly where this pass ended.
         resume = {"optimiser": optimiser.state_dict(), "schedule": schedule.state_dict(), "scaler": scaler.state_dict(),
-                  "rng": rng.bit_generator.state, "best": best, "plan": [args.epochs, steps_per_epoch, args.batch, args.lr]}
+                  "rng": rng.bit_generator.state, "best": best, "plan": plan}
+        if adapter is not None:
+            resume["adapter"] = adapter.state_dict()
         torch.save({**state, **resume}, args.out / "last.tmp")
         (args.out / "last.tmp").replace(last)  # written whole or not at all: a machine taken away mid-save leaves the old one
         print(
-            f"epoch {epoch:>2}/{args.epochs}  loss {means['total']:.3f} (centre {means['centre']:.2f}, size {means['size']:.3f}, kind {means['kind']:.2f})  "
+            f"epoch {epoch:>2}/{args.epochs}  loss {means['total']:.3f} (centre {means['centre']:.2f}, size {means['size']:.3f}, kind {means['kind']:.2f}"
+            f"{', seeing ' + format(means['hint'], '.3f') if args.hint else ''})  "
             f"found {val['found']:.0%} of things, {val['right']:.0%} of its boxes right, {val['per photo']:.1f} boxes per photo{faces}  "
             f"{seconds / 60:.1f} min{marker}",
             flush=True,
         )
         with log_path.open("a", newline="") as fh:
             csv.writer(fh).writerow([epoch, f"{means['total']:.4f}", f"{val['found']:.4f}", f"{val['right']:.4f}", f"{val['per photo']:.2f}", f"{seconds:.1f}"])
-    print(f"best pass saved -> {args.out / 'best.pt'}")
+    if not args.probe:
+        print(f"best pass saved -> {args.out / 'best.pt'}")
 
 
 if __name__ == "__main__":

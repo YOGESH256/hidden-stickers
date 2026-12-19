@@ -18,6 +18,8 @@ import json
 import time
 
 import numpy as np
+import torch
+import torch.nn.functional as F
 from PIL import Image
 
 from cutout import boxed, data
@@ -41,6 +43,48 @@ DROP_WORDS = (
     "building", "house", "skyscraper", "tower", "awning", "fence", "street", "tree", "plant", "poster", "banner", "painting",
     "mirror", "plate", "box", "sign",
 )
+
+
+class Eyes:
+    """Florence-2's way of seeing, as a second lesson for our finder.
+
+    A model first turns a picture into numbers that describe it; everything it
+    answers is read off those. Florence-2 has learned to do that from a great
+    many pictures, our finder from a few thousand. So while training, each
+    picture is also shown to Florence-2, and the finder is asked to describe
+    it the same way: 768 numbers for each square of a 14 x 14 grid. No labels
+    are needed, and Florence-2 itself is never part of the finder.
+    """
+
+    SIDE = 448  # shown at this size, Florence-2's grid is 14 x 14, the same as the bottom of our finder
+    NUMBERS = 768
+
+    def __init__(self, dev: torch.device):
+        from . import find as florence_finder
+
+        self.model, processor = florence_finder.load(dev)
+        self.model.requires_grad_(False)
+        picture = processor.image_processor
+        self.mean = torch.tensor(picture.image_mean, device=dev).view(1, 3, 1, 1)
+        self.spread = torch.tensor(picture.image_std, device=dev).view(1, 3, 1, 1)
+        self.half = dev.type == "cuda"
+
+    @torch.no_grad()
+    def describe(self, pictures: torch.Tensor) -> torch.Tensor:
+        """Pictures as our own models read them (cutout.data.to_model_input) -> (how many, 768, 14, 14).
+
+        Each square's numbers are brought to the same scale (average 0, spread 1),
+        so no single large number decides the lesson.
+        """
+        shown = pictures.float() * 0.25 + 0.5  # back to plain 0..1 colours
+        shown = F.interpolate(shown, size=(self.SIDE, self.SIDE), mode="bilinear", align_corners=False)
+        shown = (shown - self.mean) / self.spread
+        with torch.autocast("cuda", dtype=torch.float16, enabled=self.half):
+            rows = self.model.get_image_features(pixel_values=shown).pooler_output
+        # Row 0 is the average of the whole picture; rows 1 to 196 are the squares, left to right, top to bottom.
+        squares = F.layer_norm(rows[:, 1:].float(), (self.NUMBERS,))
+        side = int(squares.shape[1] ** 0.5)
+        return squares.transpose(1, 2).reshape(len(pictures), self.NUMBERS, side, side).contiguous()
 
 
 def lessons(which: str) -> np.ndarray:
