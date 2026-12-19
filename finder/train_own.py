@@ -12,8 +12,13 @@ On a rented machine with an Nvidia card (colab/finder_train.ipynb): --half
 does the sums in 16 bits, which is much faster there, and --resume carries on
 from the last finished pass when the machine is taken away mid-run.
 
-A second lesson, in seeing: --hint 10 also shows every picture to Florence-2 and
+A second lesson, in seeing: --hint 1 also shows every picture to Florence-2 and
 asks the finder to describe it the way Florence-2 does (finder/teach.py, Eyes).
+The number is how hard that lesson may pull on the finder's eyes next to the
+box lesson: 1 is "equally hard". The weight that gives that pull is measured
+again every 50 steps, because both lessons' pulls change as training goes on
+(RT-DETRv4 found that a fixed weight gives little and a pull-matched one much more,
+and that comparing directions, cosine, beats comparing sizes).
 --probe times a few steps and says how long the whole run would take.
 
 Faces and other things COCO never boxes, learned from Florence-2 (round 3):
@@ -326,7 +331,7 @@ def main() -> None:
     parser.add_argument("--fetch-listed", action="store_true", help="on a fresh machine: download the extra photos already in the list, shrink them and stop")
     parser.add_argument("--half", action="store_true", help="16-bit sums on an Nvidia card: much faster there (no effect elsewhere)")
     parser.add_argument("--resume", action="store_true", help="carry on from --out's last finished pass, if there is one")
-    parser.add_argument("--hint", type=float, default=0.0, help="weight of the lesson in seeing from Florence-2 (0: none)")
+    parser.add_argument("--hint", type=float, default=0.0, help="lesson in seeing from Florence-2: how hard it pulls on the finder's eyes next to the box lesson (1: equally; 0: no such lesson)")
     parser.add_argument("--probe", action="store_true", help="time a few steps, say how long the whole run would take, and stop")
     parser.add_argument("--carry-on", type=Path, default=None, help="one of our finders, to keep training it")
     parser.add_argument("--teacher", action="store_true", help="also learn faces and other things from Florence-2's boxes (finder/teach.py)")
@@ -425,8 +430,13 @@ def main() -> None:
 
         eyes = teach.Eyes(dev)
         # Translates the finder's 512 numbers per square into Florence-2's 768. A training aid: it is not part of the finder.
-        adapter = torch.nn.Conv2d(model.net.down[-1][-3].out_channels, eyes.NUMBERS, 1).to(dev)
+        # Two layers, the first looking at each square's neighbours: the two models are built differently,
+        # and a plain one-to-one translation between them is known to pass on little.
+        wide = model.net.down[-1][-3].out_channels
+        adapter = torch.nn.Sequential(torch.nn.Conv2d(wide, wide, 3, padding=1), torch.nn.ReLU(inplace=True), torch.nn.Conv2d(wide, eyes.NUMBERS, 1)).to(dev)
         learners += list(adapter.parameters())
+    hint_weight = 0.0  # set from the two lessons' pulls at the first step
+    eye_layer = model.net.down[-1][-3].weight  # the last layer both lessons pass through: their pulls are compared here
     optimiser = torch.optim.Adam(learners, lr=args.lr)
     steps_per_epoch = math.ceil(len(train) / args.batch)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimiser, max_lr=args.lr, total_steps=args.epochs * steps_per_epoch, pct_start=0.1)
@@ -450,6 +460,7 @@ def main() -> None:
         model.load_state_dict(kept["model"])
         if adapter is not None:
             adapter.load_state_dict(kept["adapter"])
+            hint_weight = kept["hint_weight"]
         optimiser.load_state_dict(kept["optimiser"])
         schedule.load_state_dict(kept["schedule"])
         scaler.load_state_dict(kept["scaler"])
@@ -476,8 +487,15 @@ def main() -> None:
             # The marking is done in 32 bits: in 16 bits "almost certain" rounds to "certain" and its log is infinite.
             loss, parts = loss_fn(answer.float(), heat.to(dev), centres.to(dev), torch.from_numpy(taught[ids]).to(dev))
             if eyes is not None:
-                hint = F.smooth_l1_loss(seen.float().contiguous(), eyes.describe(x))
-                loss = loss + args.hint * hint
+                # 0 when every square is described in the same direction as Florence-2 describes it, 1 when unrelated.
+                hint = 1 - F.cosine_similarity(seen.float(), eyes.describe(x), dim=1).mean()
+                if step % 50 == 0 or hint_weight == 0.0:
+                    pull_box = torch.autograd.grad(scaler.scale(loss), eye_layer, retain_graph=True)[0].float().norm().item()
+                    pull_seeing = torch.autograd.grad(scaler.scale(hint), eye_layer, retain_graph=True)[0].float().norm().item()
+                    if pull_seeing > 0 and math.isfinite(pull_box) and math.isfinite(pull_seeing):
+                        wanted = min(max(args.hint * pull_box / pull_seeing, 1e-3), 1e5)
+                        hint_weight = wanted if hint_weight == 0.0 else 0.9 * hint_weight + 0.1 * wanted
+                loss = loss + hint_weight * hint
                 parts["hint"] = hint.item()
             scaler.scale(loss).backward()
             scaler.unscale_(optimiser)
@@ -535,12 +553,12 @@ def main() -> None:
         resume = {"optimiser": optimiser.state_dict(), "schedule": schedule.state_dict(), "scaler": scaler.state_dict(),
                   "rng": rng.bit_generator.state, "best": best, "plan": plan}
         if adapter is not None:
-            resume["adapter"] = adapter.state_dict()
+            resume["adapter"], resume["hint_weight"] = adapter.state_dict(), hint_weight
         torch.save({**state, **resume}, args.out / "last.tmp")
         (args.out / "last.tmp").replace(last)  # written whole or not at all: a machine taken away mid-save leaves the old one
         print(
             f"epoch {epoch:>2}/{args.epochs}  loss {means['total']:.3f} (centre {means['centre']:.2f}, size {means['size']:.3f}, kind {means['kind']:.2f}"
-            f"{', seeing ' + format(means['hint'], '.3f') if args.hint else ''})  "
+            f"{', seeing ' + format(means['hint'], '.3f') + ' at weight ' + format(hint_weight, '.0f') if args.hint else ''})  "
             f"found {val['found']:.0%} of things, {val['right']:.0%} of its boxes right, {val['per photo']:.1f} boxes per photo{faces}  "
             f"{seconds / 60:.1f} min{marker}",
             flush=True,
