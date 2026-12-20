@@ -28,6 +28,9 @@ const LONGEST = 2048, MIN_SHARE = 0.008, MIN_SIDE = 96, SAME_BOX = 0.7;    // pi
 const ROOM = 0.08, MIN_SUBJECT = 0.05, KEEP_SCORE = 0.5, SAME_STICKER = 0.6;
 const CUT_SIZE = 128;                                                       // cutout/boxed.py
 const JUDGE_SIZE = 256;                                                     // judge/distil.py
+// Head stickers (pipeline/run.py): a face is not cut out afresh, which our cut-out model is poor at.
+// The cut-out of the person it belongs to is trimmed to the head; the face box only says where that is.
+const HEAD_GROW = [0.45, 0.55, 0.45, 0.45], HEAD_COVER = 0.6, HEAD_MIN_SIDE = 48;
 // The gold row: the best GOLD_MOST stickers scoring KEEP_SCORE or more, and any others the judge is surer of than GOLD_SURE.
 const GOLD_MOST = 3, GOLD_SURE = 0.7;
 
@@ -407,6 +410,34 @@ function ground(alpha, frame, W, H) {
   return readGrey(whole).map(v => (v >= 128 ? 1 : 0));
 }
 
+/* The head around a face box, trimmed out of the cut-out of the person it belongs to.
+   `people` are finished candidates that kept their tidied see-through layer and its frame. */
+function head(photo, face, people, W, H) {
+  const [l, t, r, b] = face.box, w = r - l, h = b - t;
+  if (Math.min(w, h) < HEAD_MIN_SIDE) return null;
+  let owner = null, cover = 0;
+  for (const person of people) {
+    const [fl, ft, fr, fb] = person.frame, fw = fr - fl;
+    const x0 = Math.max(l, fl), y0 = Math.max(t, ft), x1 = Math.min(r, fr), y1 = Math.min(b, fb);
+    if (x1 <= x0 || y1 <= y0) continue;
+    let filled = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (person.alpha[(y - ft) * fw + (x - fl)] > 127) filled++;
+    if (filled / (w * h) > cover) { owner = person; cover = filled / (w * h); }
+  }
+  if (!owner || cover < HEAD_COVER) return null;
+  const grown = [Math.max(0, Math.round(l - HEAD_GROW[0] * w)), Math.max(0, Math.round(t - HEAD_GROW[1] * h)),
+                 Math.min(W, Math.round(r + HEAD_GROW[2] * w)), Math.min(H, Math.round(b + HEAD_GROW[3] * h))];
+  const gw = grown[2] - grown[0], gh = grown[3] - grown[1], part = new Uint8ClampedArray(gw * gh);
+  const [fl, ft, fr, fb] = owner.frame, fw = fr - fl;
+  // Outside the person's own frame nothing was kept, so those pixels stay see-through.
+  for (let y = Math.max(grown[1], ft); y < Math.min(grown[3], fb); y++) for (let x = Math.max(grown[0], fl); x < Math.min(grown[2], fr); x++) {
+    part[(y - grown[1]) * gw + (x - grown[0])] = owner.alpha[(y - ft) * fw + (x - fl)];
+  }
+  const tidied = tidy(part, gw, gh);
+  const sticker = tidied && finish(photo, grown, tidied);
+  return sticker ? { label: "face", box: grown, sticker, ground: ground(tidied, grown, W, H) } : null;
+}
+
 // ---------- step 3: judge ----------
 
 /* How good a sticker is, 0 to 1. The small judge looks at the sticker itself. */
@@ -503,21 +534,34 @@ async function makeStickers(file, say) {
   const W = photo.c.width, H = photo.c.height;
 
   const found = await clock("find", () => find(photo, m, say));
-  const regions = filterRegions(found, W, H);
+  const faces = found.filter(region => region.label === "face");
+  const regions = filterRegions(found.filter(region => region.label !== "face"), W, H);
 
   const candidates = [];
-  for (let n = 0; n < regions.length; n++) {
-    say("Cutting out " + (n + 1) + " of " + regions.length + "…"); await paint();
-    const region = regions[n], frame = withRoom(region.box, W, H);
-    const alpha = await clock("cut", () => cutOut(photo, region.box, frame, m));
-    let sum = 0;
-    for (let i = 0; i < alpha.length; i++) sum += alpha[i];
-    if (sum / alpha.length / 255 < MIN_SUBJECT) continue; // almost nothing left after cutting out
-    const tidied = await clock("finish", async () => tidy(alpha, frame[2] - frame[0], frame[3] - frame[1]));
-    const sticker = tidied && await clock("finish", async () => finish(photo, frame, tidied));
-    if (!sticker) continue;
-    candidates.push({ label: region.label, box: region.box, sticker, ground: ground(tidied, frame, W, H) });
+  const cutAll = async regions => {
+    for (let n = 0; n < regions.length; n++) {
+      say("Cutting out " + (n + 1) + " of " + regions.length + "…"); await paint();
+      const region = regions[n], frame = withRoom(region.box, W, H);
+      const alpha = await clock("cut", () => cutOut(photo, region.box, frame, m));
+      let sum = 0;
+      for (let i = 0; i < alpha.length; i++) sum += alpha[i];
+      if (sum / alpha.length / 255 < MIN_SUBJECT) continue; // almost nothing left after cutting out
+      const tidied = await clock("finish", async () => tidy(alpha, frame[2] - frame[0], frame[3] - frame[1]));
+      const sticker = tidied && await clock("finish", async () => finish(photo, frame, tidied));
+      if (!sticker) continue;
+      candidates.push({ label: region.label, box: region.box, sticker, ground: ground(tidied, frame, W, H), alpha: tidied, frame });
+    }
+  };
+  await cutAll(regions);
+  // Faces: a head trimmed from its person's cut-out where there is one, else cut out the old way.
+  const people = candidates.filter(candidate => candidate.label === "person"), ownerless = [], seen = [];
+  for (const face of [...faces].sort((a, b) => b.sure - a.sure)) {
+    if (seen.some(other => overlap(face.box, other) >= 0.5)) continue; // the same face boxed twice
+    seen.push(face.box);
+    const made = await clock("finish", async () => head(photo, face, people, W, H));
+    if (made) candidates.push(made); else ownerless.push(face);
   }
+  await cutAll(filterRegions(ownerless, W, H));
 
   for (let n = 0; n < candidates.length; n++) {
     say("Judging " + (n + 1) + " of " + candidates.length + "…"); await paint();

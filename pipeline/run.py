@@ -51,6 +51,15 @@ MIN_SUBJECT = 0.05  # skip a crop where less than this share is kept
 KEEP_SCORE = 0.5  # the judge's pass mark, 0.0 to 1.0
 SAME_STICKER = 0.6  # two stickers covering this much of the same ground are one
 
+# Head stickers. Our cut-out model is good at whole people and poor at a face on its
+# own, which it was never taught. So a face is not cut out afresh: the cut-out of the
+# person it belongs to is trimmed to the head, and the face box only says where that is.
+FACES = ("face", "human face")
+PEOPLE = ("person", "man", "woman", "boy", "girl")
+HEAD_GROW = (0.45, 0.55, 0.45, 0.45)  # the face box grown left, up, right, down (shares of its size): hair, ears, neck
+HEAD_COVER = 0.6  # the person's cut-out must fill this much of the face box to be that face's owner
+HEAD_MIN_SIDE = 48  # a face narrower than this is too small to blow up into a sticker
+
 # Our own cutter: the newest that has been trained. Box-aware and used to our finder's
 # loose boxes (train_boxed.py --wobble), else box-aware, else the plain one.
 WOBBLE = data.ROOT / "runs" / "boxed_128_wobble" / "best.pt"
@@ -214,20 +223,73 @@ def candidates(photo: Image.Image, models: Models, say=print) -> list[Candidate]
             found = own.find(models.own_finder, photo, models.dev)
     else:
         found = finder.find(models.florence, models.processor, photo, TASK, models.dev)
-    regions = filter_regions(found, photo.width, photo.height)
-    say(f"found {len(found)} things, kept {len(regions)} after filtering")
-    results = []
-    for region, room, cut in cut_outs(photo, regions, models, say):
-        if float(np.asarray(cut.getchannel("A")).mean()) / 255 < MIN_SUBJECT:
-            say(f"  skipped {region['label']}: almost nothing left after cutting out")
-            continue
+    faces = [region for region in found if region["label"] in FACES]
+    regions = filter_regions([region for region in found if region["label"] not in FACES], photo.width, photo.height)
+    say(f"found {len(found)} things ({len(faces)} of them faces), kept {len(regions)} after filtering")
+
+    def cut_all(regions: list[dict]) -> list[Candidate]:
+        made = []
+        for region, room, cut in cut_outs(photo, regions, models, say):
+            if float(np.asarray(cut.getchannel("A")).mean()) / 255 < MIN_SUBJECT:
+                say(f"  skipped {region['label']}: almost nothing left after cutting out")
+                continue
+            try:
+                sticker = finish(cut)
+            except ValueError as problem:
+                say(f"  skipped {region['label']}: {problem}")
+                continue
+            made.append(Candidate(region["label"], region["box"], photo.crop(room), cut, ground(cut, room, photo.size), sticker, sure=region.get("sure", -1.0)))
+        return made
+
+    results = cut_all(regions)
+    people = [candidate for candidate in results if candidate.label in PEOPLE]
+    ownerless, used = [], []
+    for face in sorted(faces, key=lambda region: region.get("sure", 0.0), reverse=True):
+        if any(overlap(face["box"], other) >= 0.5 for other in used):
+            continue  # the same face boxed twice
+        used.append(face["box"])
+        made = head(photo, face, people)
+        if made is not None:
+            results.append(made)
+        else:
+            ownerless.append(face)
+    # A face no person's cut-out covers is cut out the old way, when it is big enough for that.
+    return results + cut_all(filter_regions(ownerless, photo.width, photo.height))
+
+
+def head(photo: Image.Image, face: dict, people: list[Candidate]) -> Candidate | None:
+    """The head around a face box, trimmed out of the cut-out of the person it belongs to."""
+    left, top, right, bottom = face["box"]
+    w, h = right - left, bottom - top
+    if min(w, h) < HEAD_MIN_SIDE or not people:
+        return None
+    best, cover = None, 0.0
+    for person in people:
+        room = with_room(person.box, photo.width, photo.height)
         try:
-            sticker = finish(cut)
-        except ValueError as problem:
-            say(f"  skipped {region['label']}: {problem}")
+            tidied = tidy(person.cut)
+        except ValueError:
             continue
-        results.append(Candidate(region["label"], region["box"], photo.crop(room), cut, ground(cut, room, photo.size), sticker, sure=region.get("sure", -1.0)))
-    return results
+        inside = (max(left, room[0]) - room[0], max(top, room[1]) - room[1], min(right, room[2]) - room[0], min(bottom, room[3]) - room[1])
+        if inside[2] <= inside[0] or inside[3] <= inside[1]:
+            continue
+        filled = (np.asarray(tidied.getchannel("A").crop(inside)) > 127).sum() / (w * h)
+        if filled > cover:
+            best, cover = (tidied, room), float(filled)
+    if best is None or cover < HEAD_COVER:
+        return None
+    tidied, room = best
+    grown = (
+        max(0, round(left - HEAD_GROW[0] * w)), max(0, round(top - HEAD_GROW[1] * h)),
+        min(photo.width, round(right + HEAD_GROW[2] * w)), min(photo.height, round(bottom + HEAD_GROW[3] * h)),
+    )
+    # Cropping past the edge of the person's cut-out gives see-through pixels, which is what is wanted there.
+    part = tidied.crop((grown[0] - room[0], grown[1] - room[1], grown[2] - room[0], grown[3] - room[1]))
+    try:
+        sticker = finish(part)
+    except ValueError:
+        return None
+    return Candidate("face", grown, photo.crop(grown), part, ground(part, grown, photo.size), sticker, sure=face.get("sure", -1.0))
 
 
 def drop_repeats(stickers: list[Candidate]) -> list[Candidate]:

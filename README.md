@@ -278,6 +278,12 @@ model 15.7, judge 9.4 (all stored in 16 bits, checked to give the same
 answers as 32 bits) and the runtime 14.8. Measured in Chrome on the M1: 2 to
 6 seconds per photo.
 
+**Head stickers.** Our cut-out model is good at whole people and poor at a
+face on its own, which it was never taught; and a small face box used to be
+thrown out as too small to cut. So a face is not cut out afresh: the cut-out
+of the person it belongs to is trimmed to the head, and the face box only says
+where that is (`head` in `pipeline/run.py` and `site/app.js`).
+
 **The gold row.** The page finds generously: the finder looks at the whole
 photo and at four zoomed-in pieces of it, and speaks up when less sure. That
 finds more real things and far more junk. The small judge scores every
