@@ -583,7 +583,20 @@ Before the run it was checked that a finder with the add-ons in place answers ex
 - 150 photos, one run of each way. The gap between LoRA and full fine-tuning is 24 things out of 558.
 - LoRA was given larger steps (0.001) than full fine-tuning (0.0002), as is usual for it. That is a difference in recipe, not only in method.
 
-**What it would take to try for real.** The makers' training code has no LoRA. It would have to be added to that code and run on Colab: about 1.5 hours for a run like run 1.
+**The real run (built, not yet run).** The makers' training code has no LoRA, so it was added: `scripts/diagnostics/dfine_official_lora.py`, switched on in one place of their code by `colab/dfine_faces_lora.ipynb`.
+
+| | First run (full) | LoRA run |
+|---|---|---|
+| Weights that change | all 3.8 million | none of the trained ones; add-ons of rank 16 next to every layer |
+| The layers that name the kinds | all 81 rows free | only the new row has a trained part; the 80 old rows cannot change |
+| Norm layers' running measurements | follow the lesson photos | locked at the stock finder's |
+| Lesson photos | 9,065 | the same |
+| Passes | 10, then 4 plain | 8, then 2 plain |
+| Step size | 0.0002 | 0.001 |
+
+Decided beforehand: the last pass is examined, and it passes if on the exam it finds the 80 kinds within half a point of stock at the app's pass mark and at least 85% of the big faces.
+
+Before training, the notebook proves on the real finder that fresh add-ons change no answer, that a copy agrees, that the norm layers stay locked, and that folding the add-ons into ordinary weights gives the same answers. The same proofs pass on a small made-up model on the Mac (`--self-test`).
 
 ## 10. Mistakes, in one place
 
@@ -688,12 +701,14 @@ Four photos prove nothing about the average, and the exam says the average is sl
 | `scripts/diagnostics/what_was_lost.py` | The loss thing by thing, split by photos with and without faces |
 | `scripts/diagnostics/dfine_official_mix.py` | Averages and blends of saved weights, no training |
 | `scripts/diagnostics/dfine_lora_trial.py` | LoRA against full fine-tuning, marked on photos not learned from |
+| `scripts/diagnostics/dfine_official_lora.py` | LoRA for the makers' training code: add-ons, folding them back, self-test |
 | `scripts/diagnostics/dfine_lessons_why.py` | Lesson files for the control run and the 713 unseen photos |
 | `colab/dfine_faces_gate.ipynb` | The 8-minute gate |
 | `colab/dfine_faces_train.ipynb` | Training run 1 |
 | `colab/dfine_faces_pick_cell.py` | The extra cell: every saved pass, two marks |
 | `colab/dfine_faces_finish.ipynb` | The plain finish |
 | `colab/dfine_faces_why.ipynb` | The diagnosis: no-training tests and the control run |
+| `colab/dfine_faces_lora.ipynb` | The real LoRA run |
 | `runs/dfine_faces_run1/` (not in git) | The taught finder and the raw Mac printouts |
 | Google Drive `hidden-stickers/dfine_faces_run1/` | Every saved pass of run 1 |
 | Google Drive `hidden-stickers/dfine_faces_run1_finish/` | Passes 11 to 14 and `dfine_faces_finish.onnx` |
