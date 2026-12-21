@@ -4,7 +4,57 @@ on devices, several tries, then this. Every number comes from docs/JOURNEY.md an
 docs/TEACHING_FACES.md. Edit freely; the notes at the bottom say what is safe to change.
 
 =====================================================================
-VERSION 1: THE FULL STORY (about 330 words)
+VERSION 1: TECHNICAL, EVERY APPROACH NAMED (about 489 words, 2724 of LinkedIn's 3,000 characters)
+=====================================================================
+
+Can useful AI run on your own device, with no server?
+
+I kept wondering how far small open-source models go on a laptop or a phone when nothing is sent to a server. So I built one thing end to end: one photo in, WhatsApp stickers out, all in the browser. Your photo never leaves your device.
+
+Try it: https://hidden-stickers.pages.dev
+
+Three models, about 41 MB, on ONNX Runtime Web: a detector boxes things and faces, a segmenter cuts each one out, a scorer ranks the stickers.
+
+What I tried, in order:
+
+1. Everything from scratch, on a MacBook M1
+A U-Net for the cut-outs. A detector on the same encoder with a CenterNet-style head (a 56 x 56 grid: is a thing centred here, how big, what kind). A scorer distilled from a Florence-2-based teacher that is never shipped.
+On 500 held-out COCO photos the detector found about half of the objects.
+
+2. Six ways to fix the detector
+- 3x the training photos (9k to 29k)
+- feature distillation from Florence-2
+- a frozen-backbone probe of DINOv2 against Florence-2
+- an IoU-style box loss (dropped on analysis: +6 points at best)
+- input resolution 224 to 320
+- an ImageNet-pretrained EfficientNet-B0 backbone
+The best of them gained 2 points.
+
+3. Three sanity checks instead of a seventh idea
+Decode the ground truth back into boxes: 100%. Overfit 200 photos: 98%. Score it on its own training set: 6 in 10.
+The model could learn. It was under-trained: 0.9M image views against 16 to 35M for published small detectors.
+
+4. An open-source baseline on my own exam
+D-FINE nano: DETR-style, 300 queries, 3.8M parameters, half the size of mine. 74% found against my 52% at an equal box budget. I switched. Good stickers went from 61 to 78 per 100 objects, time per photo from 1.2 s to 0.6 s. The FP16 export shifted its confidence scores, so the browser runs FP32.
+
+5. Teaching it a new class
+It knew COCO's 80 classes and no faces. I widened the class heads to 81 outputs, pseudo-labelled faces on 9,065 COCO photos with YuNet, kept every original box as rehearsal, and fine-tuned all weights on a T4. Faces matched YuNet (42 of 45). The old classes lost 1.5 points of recall (COCO AP 0.462 to 0.445).
+
+6. LoRA
+Rank-16 adapters on every layer, old class rows frozen, BatchNorm locked, merged back for export. Faces as good, the same 1.4-point loss. That rules out the class rows and the norm statistics as the cause. Next: a control run with no new class.
+
+What I took away:
+- Build the exam before the model.
+- Run the open-source baseline on your own exam before trying to beat it.
+- When an experiment fails, find out why before the next idea.
+
+If you have added a class to a detector without losing the old ones, I would like to hear how.
+
+#OnDeviceAI #OpenSource #ComputerVision
+
+
+=====================================================================
+VERSION 2: THE STORY, LESS TECHNICAL (about 340 words)
 =====================================================================
 
 Can useful AI run on your own device, with no server?
@@ -43,7 +93,7 @@ If you have added a new class to a detector without losing the old ones, I would
 
 
 =====================================================================
-VERSION 2: SHORT (about 140 words)
+VERSION 3: SHORT (about 140 words)
 =====================================================================
 
 I wanted to know how far small open-source models go on a device, with no server.
@@ -92,6 +142,35 @@ so rough guidance, and they disagree with each other in places)
 =====================================================================
 NOTES (not part of the post)
 =====================================================================
+
+Words in the technical version, in plain terms (for answering comments)
+  detector / segmenter / scorer   the finder / the cut-out model / the judge
+  U-Net                 the published design our cut-out model follows
+  CenterNet-style head  the finder answers once per square of a grid laid over the photo
+  distilled             a small model taught to copy a bigger one's answers
+  frozen-backbone probe freeze a model's eyes, train one small answer layer on top, and
+                        see how much the eyes already know about where things are
+  IoU-style box loss    marking a wrong box by how badly it overlaps, not by pixels
+  under-trained         shown too few photos too few times
+  DETR-style, 300 queries   D-FINE sends out 300 searchers that compare notes
+  FP16 / FP32           numbers stored with 16 or 32 bits; 16 halves the file
+  pseudo-labelled       face boxes drawn by another model (YuNet), not by hand
+  rehearsal             the old kinds stay in every lesson so they are practised too
+  recall                the share of real things that get a box
+  COCO AP               the standard overall mark for a detector, 0 to 1
+  LoRA, rank 16         trained weights frozen; small add-ons trained beside them
+  class rows            the part of the naming layers that belongs to each kind
+  BatchNorm locked      the model's running measurements held at the stock values
+  control run           the same training with the new kind taken out
+
+Extra numbers used only in the technical version
+  +6 points at best    attempt 4, analysis: 45% to 51% found with a perfect fix
+  best gained 2        attempt 1: 5 surest boxes 52% to 54%
+  100%, 98%, 6 in 10   docs/JOURNEY.md section 5
+  0.9M against 16-35M  docs/JOURNEY.md section 5
+  74% against 52%      found with the 5 surest boxes, docs/JOURNEY.md section 6
+  0.462 to 0.445       COCO AP on the 80 kinds, stock against the finder in the app
+  1.4-point loss       LoRA run, docs/results/21_lora_run.txt
 
 Where each number comes from
   LoRA, same loss      82.3% found against 83.7% stock on the exam (docs/results/21_lora_run.txt);
