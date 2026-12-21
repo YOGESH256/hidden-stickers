@@ -1,6 +1,7 @@
 """The whole app, as the browser runs it, on the 500 exam photos: find, cut, judge, remove repeats, pick the gold row.
 
     PYTHONPATH=. python scripts/diagnostics/app_chain.py
+    PYTHONPATH=. python scripts/diagnostics/app_chain.py TAUGHT.onnx    # the app now, against a D-FINE nano taught faces, used alone
 
 scripts/diagnostics/where_weak.py stops after cutting: it counts every sticker that
 could be made. The app goes on. The judge scores each sticker, stickers that show
@@ -55,6 +56,23 @@ judge = ort.InferenceSession(str(data.ROOT / "site" / "models" / "judge.onnx"), 
 yunet = ort.InferenceSession(str(face_tools.YUNET), providers=["CPUExecutionProvider"])
 dfine = DFineForObjectDetection.from_pretrained("ustc-community/dfine-nano-coco").to(dev).eval()
 iou = lambda a, b: float((a & b).sum()) / max(float((a | b).sum()), 1.0)
+# A D-FINE nano that was taught an 81st kind, "face" (colab/dfine_faces_train.ipynb), as the file a browser would run.
+TAUGHT = ort.InferenceSession(sys.argv[1], providers=["CPUExecutionProvider"]) if len(sys.argv) > 1 else None
+FACE_KIND, TAUGHT_FACE_MARKS = 80, (0.4, 0.3)
+
+
+def taught_found(photo: Image.Image, face_mark: float) -> list[dict]:
+    """Things and faces from the one finder: no YuNet."""
+    W, H = photo.size
+    x = (np.asarray(photo.resize((640, 640), Image.Resampling.BILINEAR)).transpose(2, 0, 1)[None] / 255).astype(np.float32)
+    scores, boxes = TAUGHT.run(["scores", "boxes"], {"picture": x})
+    found = []
+    for p, (cx, cy, w, h) in zip(1 / (1 + np.exp(-scores[0])), boxes[0]):
+        kind, sure = int(p.argmax()), float(p.max())
+        if sure > (face_mark if kind == FACE_KIND else 0.3):
+            found.append({"box": (max(0, round((cx - w / 2) * W)), max(0, round((cy - h / 2) * H)), min(W, round((cx + w / 2) * W)), min(H, round((cy + h / 2) * H))),
+                          "label": "face" if kind == FACE_KIND else own.KINDS[kind], "sure": sure})
+    return found
 
 
 def score_of(sticker: Image.Image) -> float:
@@ -156,6 +174,9 @@ for mark in (0.3, 0.4, 0.5):
                  (f"D-FINE nano, pass mark {mark} + change 2 (judge x sureness)", "dfine", mark, True, False),
                  (f"D-FINE nano, pass mark {mark} + change 3 (no box inside a surer one)", "dfine", mark, False, True),
                  (f"D-FINE nano, pass mark {mark} + changes 2 and 3", "dfine", mark, True, True)]
+if TAUGHT is not None:  # the app as it is now, and the taught finder alone with the same settings
+    VARIANTS = [("THE APP NOW: D-FINE nano (0.4) + YuNet", "dfine", 0.4, True, True)]
+    VARIANTS += [(f"D-FINE nano taught faces, ALONE (things 0.4, faces {mark})", f"taught{mark}", 0.4, True, True) for mark in TAUGHT_FACE_MARKS]
 tally = {name: dict(shown=0, good=0, junk=0, gold=0, gold_good=0, gold_junk=0, thrown=0, faces=0, gold_faces=0) for name, *_ in VARIANTS}
 things_all = photos = 0
 
@@ -180,8 +201,10 @@ for path in measure.photo_lists()["exam"]:
             things.append(page)
     photos += 1
     things_all += len(things)
-    found = {"ours": own.find(models.own_finder, photo, dev, own.GENEROUS_MARK, pieces=True), "dfine": dfine_found(photo)}
-    work = {"ours": Photo(photo), "dfine": Photo(photo)}
+    found = {"ours": own.find(models.own_finder, photo, dev, own.GENEROUS_MARK, pieces=True) if TAUGHT is None else [], "dfine": dfine_found(photo)}
+    if TAUGHT is not None:
+        found.update({f"taught{mark}": taught_found(photo, mark) for mark in TAUGHT_FACE_MARKS})
+    work = {name: Photo(photo) for name in found}
     masks = {}
 
     def mask(c):

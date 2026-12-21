@@ -1,0 +1,14 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/app_chain.py runs/dfine_faces_run1/dfine_faces_pick.onnx
+Loading weights:   0%|          | 0/644 [00:00<?, ?it/s]Loading weights: 100%|██████████| 644/644 [00:00<00:00, 12446.35it/s]
+  x = torch.from_numpy(np.asarray(photo.resize((640, 640), Image.Resampling.BILINEAR))).to(dev).permute(2, 0, 1)[None].float() / 255
+  100 photos...
+  200 photos...
+  300 photos...
+  400 photos...
+  500 photos...
+500 exam photos, 999 sticker-size things. Head stickers are counted apart (last two columns).
+                                                                      shown   good   junk   |  gold   good   junk   | thrown away   |  heads  in gold
+THE APP NOW: D-FINE nano (0.4) + YuNet                                  2.4  79.4%  23.3%   |   1.2  47.0%  14.8%   |           4   |   0.15     0.14
+D-FINE nano taught faces, ALONE (things 0.4, faces 0.4)                 2.3  77.8%  23.8%   |   1.2  46.5%  14.1%   |           2   |   0.13     0.12
+D-FINE nano taught faces, ALONE (things 0.4, faces 0.3)                 2.3  77.8%  23.8%   |   1.2  46.5%  14.1%   |           2   |   0.15     0.14
+shown and gold are stickers per photo; good is a share of the things; junk a share of those stickers; thrown away is a count of things.

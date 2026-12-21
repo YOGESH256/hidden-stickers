@@ -1,0 +1,25 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/what_was_lost.py runs/dfine_faces_run1/dfine_faces_pick.onnx
+713 photos never learned from, 2722 true sticker-size things
+stock at pass mark 0.4 draws 5.17 sticker-size boxes a photo; the taught finder draws as many (5.14) at pass mark 0.39
+
+                                            things |  stock  taught  change |  taught, as many boxes  change | only stock only taught
+all things                                    2722 |  85.8%   83.6%    -2.2 |                  84.1%    -1.7 |         90          43
+in photos with a face                         1040 |  83.6%   80.7%    -2.9 |                  81.3%    -2.2 |         36          13
+in photos with people but no face found        779 |  87.8%   86.4%    -1.4 |                  86.6%    -1.2 |         23          14
+in photos with no person and no face           903 |  86.6%   84.6%    -2.0 |                  84.9%    -1.7 |         31          16
+people                                         855 |  93.9%   92.5%    -1.4 |                  92.7%    -1.2 |         19           9
+animals                                        264 |  90.9%   92.4%    +1.5 |                  92.4%    +1.5 |          2           6
+other things                                  1603 |  80.6%   77.4%    -3.2 |                  78.0%    -2.6 |         69          28
+(stock, taught: found at pass mark 0.4. 'As many boxes': the taught finder at the pass mark where it draws as many boxes as stock. Only stock / only taught: things one finds and the other does not, at as many boxes.)
+
+The things both finders box when every guess counts (pass mark 0.05):
+                things |  sureness: stock  taught  change |  right name: stock  taught |  fit of the box: stock  taught
+people             841 |            0.646   0.648  +0.001 |              97.4%   97.4% |                  0.888   0.881
+animals            262 |            0.535   0.507  -0.027 |              86.6%   84.7% |                  0.906   0.900
+other things      1547 |            0.418   0.419  +0.001 |              75.1%   75.2% |                  0.878   0.872
+all               2650 |            0.502   0.500  -0.001 |              83.3%   83.2% |                  0.884   0.878
+
+Boxes on nothing (overlap under 0.3 with every thing COCO marked), a photo:
+   stock at pass mark 0.4: 1.03
+   taught at pass mark 0.4: 0.96
+   taught at pass mark 0.39: 1.03

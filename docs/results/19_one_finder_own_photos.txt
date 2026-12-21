@@ -1,0 +1,17 @@
+$ own photos, in a real browser: the site before (D-FINE nano + YuNet) and after (one finder taught faces)
+--- BEFORE: D-FINE nano + YuNet ---
+    bike.jpg    gold 4: face 0.89, person 0.88, face 0.86, person 0.83 | more 2: motorcycle 0.62, motorcycle 0.17
+    cat.jpg     gold 1: chair 0.78 | more 0:
+    couple.jpg  gold 3: person 0.92, person 0.86, face 0.56 | more 0:
+    group.jpg   gold 9: face 1.00, person 0.99, face 0.99, person 0.98, face 0.97, face 0.95, person 0.91, face 0.88, face 0.75 | more 2: person 0.37, person 0.06
+--- AFTER: one finder, faces at pass mark 0.4 ---
+    bike.jpg    gold 4: face 0.88, person 0.84, person 0.74, motorcycle 0.71 | more 2: motorcycle 0.29, person 0.19
+    cat.jpg     gold 1: cat 0.62 | more 0:
+    couple.jpg  gold 3: person 0.91, person 0.86, face 0.60 | more 0:
+    group.jpg   gold 9: face 1.00, person 0.99, face 0.98, person 0.97, face 0.96, face 0.95, person 0.90, face 0.86, face 0.75 | more 1: person 0.41
+--- AFTER: one finder, faces at pass mark 0.3 (chosen) ---
+    bike.jpg    gold 5: face 0.88, person 0.84, face 0.82, person 0.74, motorcycle 0.71 | more 2: motorcycle 0.29, person 0.19
+    cat.jpg     gold 1: cat 0.62 | more 0:
+    couple.jpg  gold 3: face 0.93, person 0.91, person 0.86 | more 1: face 0.60
+    group.jpg   gold 9: face 1.00, person 0.99, face 0.98, person 0.97, face 0.96, face 0.95, person 0.90, face 0.86, face 0.75 | more 1: person 0.41
+(the number after each sticker is the judge's score)

@@ -1,0 +1,32 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/faces_finetuned.py runs/dfine_faces_run1/dfine_faces_pick.onnx
+1. THE 80 KINDS: 500 exam photos, 1838 true sticker-size things
+stock D-FINE nano (in the app now), boxes it is at least 0.3 sure of: found 88% of things, 59% of its boxes right, 7.4 boxes per photo
+    small, 1 to 5% of the photo    found 82% of 776
+    medium, 5 to 20%               found 90% of 633
+    large, over 20%                found 97% of 429
+stock D-FINE nano (in the app now), its 5 surest boxes a photo: found 74% of things, 63% of its boxes right, 5.0 boxes per photo
+    small, 1 to 5% of the photo    found 59% of 776
+    medium, 5 to 20%               found 80% of 633
+    large, over 20%                found 92% of 429
+    (at the app's pass mark 0.4: found 83.7%, 69.1% of its boxes right, 5.0 boxes a photo)
+D-FINE nano taught faces, boxes it is at least 0.3 sure of: found 87% of things, 58% of its boxes right, 7.2 boxes per photo
+    small, 1 to 5% of the photo    found 80% of 776
+    medium, 5 to 20%               found 90% of 633
+    large, over 20%                found 97% of 429
+D-FINE nano taught faces, its 5 surest boxes a photo: found 74% of things, 63% of its boxes right, 5.0 boxes per photo
+    small, 1 to 5% of the photo    found 59% of 776
+    medium, 5 to 20%               found 79% of 633
+    large, over 20%                found 92% of 429
+    (at the app's pass mark 0.4: found 82.2%, 69.8% of its boxes right, 4.8 boxes a photo)
+   RULE: no more than 1 point fewer than stock at 0.3. Stock 88.2%, taught 87.5%, difference -0.7 points: PASSED
+
+2a. FACES against YuNet's boxes on the exam photos (YUNET DREW THIS TRUTH: agreement with YuNet, not accuracy)
+   pass mark 0.3: 206 of 234 of YuNet's faces boxed (88%); of the 85 faces 48 px or wider: 76 (89%); 316 face boxes drawn, 217 on a YuNet face (69%)
+   pass mark 0.4: 191 of 234 of YuNet's faces boxed (82%); of the 85 faces 48 px or wider: 70 (82%); 241 face boxes drawn, 197 on a YuNet face (82%)
+   pass mark 0.5: 179 of 234 of YuNet's faces boxed (76%); of the 85 faces 48 px or wider: 66 (78%); 201 face boxes drawn, 182 on a YuNet face (91%)
+   (the stock finder draws 0 face boxes: it has no such kind)
+
+2b. FACES against Florence-2's boxes, on 100 exam photos with people (the same test as scripts/diagnostics/faces.py)
+   YuNet, pass mark 0.7 (in the app now)      42 of 45 faces, 19 of the 20 that are 48 px or wider; 46 boxes of a usable size drawn
+   D-FINE nano taught faces, pass mark 0.4    42 of 45 faces, 19 of the 20 that are 48 px or wider; 45 boxes of a usable size drawn
+   D-FINE nano taught faces, pass mark 0.3    42 of 45 faces, 19 of the 20 that are 48 px or wider; 54 boxes of a usable size drawn

@@ -1,4 +1,4 @@
-"""The ready-made finders the app uses: D-FINE nano for things, YuNet for faces.
+"""The finder the app uses: D-FINE nano, taught by us to find faces as well as its 80 kinds of thing.
 
     python -m finder.ready party.jpg
 
@@ -8,17 +8,25 @@ D-FINE nano, a finder of the same small size made and trained by specialists, fi
 nearly nine in ten of them in one look. So the app finds with it, and cuts out and
 judges with our own models as before.
 
-    D-FINE nano   ustc-community/dfine-nano-coco, 3.8 million numbers, Apache 2.0.
-                  Knows COCO's 80 kinds of thing. One look at the photo squeezed to
-                  640 x 640. It hands back 300 guesses: a score per kind and a box.
-    YuNet         OpenCV's small face finder, 0.23 MB, MIT. D-FINE nano knows no
-                  faces, and a head sticker needs a face box. Get the file once:
+    D-FINE nano   3.8 million numbers, Apache 2.0. Knows COCO's 80 kinds of thing. One
+                  look at the photo squeezed to 640 x 640. It hands back 300 guesses: a
+                  score per kind and a box.
+    taught faces  D-FINE nano knew no faces, and a head sticker needs a face box. In
+                  December 2026 we trained it further with its makers' code so that it
+                  answers with an 81st kind, "face" (docs/TEACHING_FACES.md). That file,
+                  made on Colab, is expected at data/downloads/dfine_faces/dfine_faces.onnx.
+                  It finds faces as well as YuNet does, and about 1.5 points fewer of
+                  the 80 kinds than the makers' model.
+    YuNet         OpenCV's small face finder, 0.23 MB, MIT. It drew the face boxes the
+                  lessons were made from. If the taught file is not there, this module
+                  falls back to the makers' D-FINE nano with YuNet for faces, which is
+                  what the app ran until 21 December 2026. To get YuNet:
 
       curl -L -o data/downloads/yunet/face_detection_yunet_2023mar.onnx \\
         https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
 
-Neither is trained here. site/app.js does the same finding in the browser; the numbers
-at the top of this file and of that one must stay in step.
+site/app.js does the same finding in the browser; the numbers at the top of this file
+and of that one must stay in step.
 """
 
 import argparse
@@ -38,6 +46,8 @@ MARK = 0.4  # how sure D-FINE nano must be of a guess for it to be used
 INSIDE = 0.7  # a box with this share of its area inside a surer box of the same kind is dropped
 YUNET = data.DOWNLOADS / "yunet" / "face_detection_yunet_2023mar.onnx"
 YUNET_SIDE, YUNET_MARK, YUNET_SAME = 640, 0.7, 0.3  # its picture size, its pass mark, how much two boxes on one face overlap
+TAUGHT = data.DOWNLOADS / "dfine_faces" / "dfine_faces.onnx"  # D-FINE nano taught faces: 81 kinds, the last one "face"
+FACE_MARK, FACE_SAME = 0.3, 0.3  # how sure the taught finder must be of a face, and how much two boxes on one face overlap
 
 
 class Answers(torch.nn.Module):
@@ -94,15 +104,19 @@ def faces(session, image: Image.Image, least: float = YUNET_MARK) -> list[tuple[
 
 
 class Finders:
-    """Both finders, loaded once."""
+    """The finder, loaded once: the taught D-FINE nano if its file is here, else the makers' with YuNet for faces."""
 
     def __init__(self, dev: torch.device):
         import onnxruntime as ort
+
+        self.dev = dev
+        self.taught = ort.InferenceSession(str(TAUGHT), providers=["CPUExecutionProvider"]) if TAUGHT.exists() else None
+        if self.taught is not None:
+            return
         from transformers import DFineForObjectDetection
 
         if not YUNET.exists():
             raise SystemExit(f"{YUNET} is not there: see the top of finder/ready.py for the one command that fetches it")
-        self.dev = dev
         self.dfine = DFineForObjectDetection.from_pretrained(DFINE).to(dev).eval()
         self.yunet = ort.InferenceSession(str(YUNET), providers=["CPUExecutionProvider"])
 
@@ -112,21 +126,30 @@ class Finders:
         [{"box": (left, top, right, bottom) in pixels, "label": "person", "sure": 0.93}], surest first."""
         image = image.convert("RGB")
         W, H = image.size
-        x = torch.from_numpy(np.asarray(image.resize((SIDE, SIDE), Image.Resampling.BILINEAR))).to(self.dev).permute(2, 0, 1)[None].float() / 255
-        out = self.dfine(pixel_values=x)
-        sure, kind = out.logits[0].sigmoid().max(dim=-1)
-        found = [{"box": (max(0.0, cx - w / 2), max(0.0, cy - h / 2), min(1.0, cx + w / 2), min(1.0, cy + h / 2)), "label": own.KINDS[k], "sure": p}
-                 for p, k, (cx, cy, w, h) in zip(sure.tolist(), kind.tolist(), out.pred_boxes[0].tolist()) if p > mark]
-        found += [{"box": box, "label": "face", "sure": p} for p, box in faces(self.yunet, image)]
+        pixels = np.asarray(image.resize((SIDE, SIDE), Image.Resampling.BILINEAR))
+        if self.taught is not None:
+            scores, boxes = self.taught.run(["scores", "boxes"], {"picture": (pixels.transpose(2, 0, 1)[None] / 255).astype(np.float32)})
+            sure, kind, boxes = (1 / (1 + np.exp(-scores[0]))).max(axis=-1).tolist(), scores[0].argmax(axis=-1).tolist(), boxes[0].tolist()
+        else:
+            out = self.dfine(pixel_values=torch.from_numpy(pixels).to(self.dev).permute(2, 0, 1)[None].float() / 255)
+            sure, kind = (values.tolist() for values in out.logits[0].sigmoid().max(dim=-1))
+            boxes = out.pred_boxes[0].tolist()
+        names = own.KINDS[: own.COCO] + ["face"]  # the taught finder's 81st kind
+        found = [{"box": (max(0.0, cx - w / 2), max(0.0, cy - h / 2), min(1.0, cx + w / 2), min(1.0, cy + h / 2)), "label": names[k], "sure": p}
+                 for p, k, (cx, cy, w, h) in zip(sure, kind, boxes) if p > (FACE_MARK if names[k] == "face" else mark)]
+        if self.taught is None:
+            found += [{"box": box, "label": "face", "sure": p} for p, box in faces(self.yunet, image)]
         area = lambda b: max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
         kept: list[dict] = []
         for f in sorted(found, key=lambda f: f["sure"], reverse=True):
-            # A box that lies mostly inside a surer box of the same kind is a part of that thing, or the same thing again.
-            part = f["label"] != "face" and any(
-                k["label"] == f["label"] and area((max(f["box"][0], k["box"][0]), max(f["box"][1], k["box"][1]), min(f["box"][2], k["box"][2]), min(f["box"][3], k["box"][3]))) >= inside * area(f["box"])
-                for k in kept
-            )
-            if not part:
+            if f["label"] == "face":  # of two boxes on one face, the surer stays
+                again = any(k["label"] == "face" and own.shared(f["box"], k["box"]) >= FACE_SAME for k in kept)
+            else:  # a box that lies mostly inside a surer box of the same kind is a part of that thing, or the same thing again
+                again = any(
+                    k["label"] == f["label"] and area((max(f["box"][0], k["box"][0]), max(f["box"][1], k["box"][1]), min(f["box"][2], k["box"][2]), min(f["box"][3], k["box"][3]))) >= inside * area(f["box"])
+                    for k in kept
+                )
+            if not again:
                 kept.append(f)
         return [{"box": (round(f["box"][0] * W), round(f["box"][1] * H), round(f["box"][2] * W), round(f["box"][3] * H)), "label": f["label"], "sure": f["sure"]} for f in kept]
 
@@ -138,7 +161,7 @@ def load(dev: torch.device) -> Finders:
 def main() -> None:
     from .find import draw
 
-    parser = argparse.ArgumentParser(description="Find the things and faces in a photo with the ready-made finders")
+    parser = argparse.ArgumentParser(description="Find the things and faces in a photo as the app does")
     parser.add_argument("photo", type=Path)
     args = parser.parse_args()
     finders = load(data.device())
