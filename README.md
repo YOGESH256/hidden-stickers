@@ -53,8 +53,13 @@ The trade is stated plainly: one model now does both jobs, and it finds about
 1.5 in 100 fewer everyday things than before. Why it loses those is not yet
 proven; `colab/dfine_faces_why.ipynb` is the test built to find out.
 
-Being worked on: that cause, a comparison of full fine-tuning with LoRA
-(`scripts/diagnostics/dfine_lora_trial.py`), and a better judge.
+A small trial on the Mac compared the way we trained (every weight free)
+with LoRA (trained weights frozen, small add-ons trained). On photos not
+learned from, LoRA on every layer learned faces equally well and forgot less
+of the 80 kinds (`docs/TEACHING_FACES.md`, section 9). It was a harsh,
+small test, so it earns LoRA a real run, not a verdict.
+
+Being worked on: the cause of the loss, a real LoRA run, and a better judge.
 
 ## The state before: everything our own (19 December 2026)
 
