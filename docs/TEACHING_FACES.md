@@ -1,6 +1,6 @@
 # Teaching D-FINE nano a new kind: faces
 
-Written 21 December 2026. Status: **in progress**. The last test (section 9) is still running as this is written.
+Written 21 December 2026. Status: **in progress**. Run 1 and its plain finish are done and marked. The cause of the loss on the 80 kinds is narrowed down but not proven (section 9).
 
 This is the full record of one piece of work: what was tried, in what order, why, the code that did it with comments, every result, and every mistake. It continues from section 12 of [JOURNEY.md](JOURNEY.md).
 
@@ -19,7 +19,7 @@ This is the full record of one piece of work: what was tried, in what order, why
 | Does it learn faces? | Yes: 42 of 45 faces, the same as YuNet | Section 7 |
 | Does it keep the 80 kinds? | Not fully: 83.7% found falls to 82.2% | Section 7 |
 | Does the whole app get better without YuNet? | No: 79.4% good stickers falls to 77.8% | Section 7 |
-| Why does it lose the 80 kinds? | **Not known.** Two explanations tried, neither confirmed | Sections 8, 9 |
+| Why does it lose the 80 kinds? | **Not proven.** One explanation tested and wrong, one dropped untested, one found in the makers' recipes and not yet tested | Sections 8, 9 |
 
 ## 1. Words used here
 
@@ -47,8 +47,9 @@ flowchart TD
     D --> E["5. Training run 1<br/>stopped at pass 10 of 20"]
     E --> F["Checks on the Mac:<br/>80 kinds, faces, whole app"]
     F --> G{"80 kinds held?"}
-    G -- "no, 1.5 points lost" --> H["Why? Test: finish on plain photos<br/>(running now)"]
-    H --> I["Decide: one more recipe, or keep YuNet"]
+    G -- "no, 1.5 points lost" --> H["Why? Test: finish on plain photos<br/>(done: did not help)"]
+    H --> J["Found: one setting differs from<br/>the makers' fine-tune recipes"]
+    J --> I["Next: blend test, then decide:<br/>one more recipe, or keep YuNet"]
 ```
 
 Each step had to pass before the next one cost anything.
@@ -314,7 +315,7 @@ The taught finder is also on average 0.08 less sure of the same box.
 
 **Reading.** Part of the loss is lower sureness, but about 1 point remains at equal box counts. **The loss is real.**
 
-## 9. Why does it lose the 80 kinds? Two explanations, neither confirmed
+## 9. Why does it lose the 80 kinds? Three explanations
 
 ### Explanation 1: the steps were too large
 
@@ -377,18 +378,92 @@ for m in (0.4, 0.3):                 # the app's pass mark, and the rule's pass 
             face_wide += ok and side >= WIDE_FACE
 ```
 
-**Result so far** (213 held-back photos, 884 things; the run is not finished):
+**Result** (32 minutes on Colab). On the 213 held-back photos, 884 things:
 
 | | Found at 0.4 | Found at 0.3 | Big faces found |
 |---|---|---|---|
 | Stock, before teaching | 84.7% | 90.4% | 0% |
-| Run 1, pass 7 | 82.5% | 87.7% | 83% |
+| Pass 10 (distorted photos until here) | 80.9% | 87.6% | 86% |
 | Pass 11 (first plain pass) | 81.0% | 86.2% | 86% |
 | Pass 12 | 81.3% | 85.2% | 86% |
-| Pass 13 | pending | | |
-| Pass 14, then the exam | pending | | |
+| Pass 13 | 80.9% | 85.3% | 89% |
+| Pass 14 | 81.3% | 85.9% | 89% |
 
-**Reading so far.** The 80 kinds are not climbing back. On these few photos 1 point is only 9 things, so the exam decides. But **explanation 2 looks wrong.**
+On the 500 exam photos, 1,838 things:
+
+| | Found at 0.4 | Found at 0.3 | Big faces found | Face boxes on a face |
+|---|---|---|---|---|
+| Stock, before teaching | 83.7% | 88.2% | 0% | |
+| Pass 7 (section 7) | 82.2% | 87.5% | 89% | 69% |
+| Pass 10 | 83.6% | 87.5% | 92% | 64% |
+| **Pass 14 (the one decided beforehand)** | **82.1%** | **86.7%** | 92% | 74% |
+
+COCO's standard marks on the exam, which do not depend on a pass mark:
+
+| | The 80 kinds | Faces | Faces at half overlap |
+|---|---|---|---|
+| Stock | 0.462 | 0 | 0 |
+| Pass 7 | 0.445 | 0.540 | 0.867 |
+| Pass 14 | 0.442 | 0.599 | 0.902 |
+
+**Reading.**
+
+- **Explanation 2 is wrong.** Four plain passes did not bring the 80 kinds back. Pass 14 is 1.6 points below stock at the app's setting, the same as pass 7.
+- **The plain passes helped faces**, not the 80 kinds: 0.540 to 0.599, and fewer face boxes off a face.
+- **Pass 10 looks nearly equal to stock on the exam (83.6% against 83.7%) but is 3.8 points below it on the held-back photos.** It cannot be claimed as good. Three passes have now been looked at on the exam, and picking the best of them would be using the exam to choose, which is exactly the luck this document warns about.
+- **The "found" figure bounces by about 1.5 points from pass to pass.** The standard mark does not: it says a steady loss of 1.5 to 2 points at every pass. So the loss is real and steady, and how sure the finder is of itself shifts from pass to pass. That bouncing is itself a clue for explanation 3.
+
+### Explanation 3: the smoothed copy let go of the stock finder at once
+
+**Found by reading the makers' fine-tune recipes after a web search, on 21 December. Not yet tested.**
+
+**What the smoothed copy is.** While training, the code keeps a second copy of the model: a running average of the weights over recent steps. This copy, not the raw model, is what gets saved, marked and exported. Engineers call it the EMA.
+
+**What the makers do when fine-tuning.** Every fine-tune recipe they publish (`configs/dfine/objects365/*_obj2coco.yml`, `configs/dfine/custom/objects365/*_obj2custom.yml`) sets two things to zero. Our run was built from the recipe for training from nothing, which leaves them on:
+
+| Setting | Makers, when fine-tuning | Our run |
+|---|---|---|
+| Smoothing warm-up (`ema: warmups`) | 0 | 1000 |
+| Step-size warm-up (`lr_warmup_scheduler: warmup_duration`) | 0 | 500 |
+
+**Why it matters.** With a warm-up, the smoothed copy begins by simply copying the raw model. From nothing that is right, because the start is worthless. When fine-tuning, the start is the trained stock finder, the very thing we want to keep.
+
+The share of the stock finder's weights still in the smoothed copy, from the formula in `src/optim/ema.py`:
+
+| After | Makers' fine-tune setting | Our run |
+|---|---|---|
+| 5 passes | 87% | 0% |
+| 10 passes | 75% | 0% |
+
+```python
+# src/optim/ema.py, the makers' code. Comments added here.
+# d is how much of the OLD smoothed copy is kept at each step.
+#   warmups = 0     -> d = 0.9999 from the first step: the copy changes very slowly
+#   warmups = 1000  -> d starts near 0 and climbs: in the first steps the copy is
+#                      simply overwritten by the raw model
+self.decay_fn = lambda x: decay * (1 - math.exp(-x / warmups))
+...
+d = self.decay_fn(self.updates)
+v *= d                              # keep this share of the smoothed copy
+v += (1 - d) * msd[k].detach()      # and mix in this share of the raw model
+```
+
+**What fits.** The loss appeared at once and stayed flat. And with our setting the copy is averaged over only a few dozen steps, so it follows the raw model's jitter, which would explain marks bouncing from pass to pass.
+
+**What does not prove it.** Nothing yet. Two explanations before this one also fitted the facts. Faces would also arrive more slowly in a copy that is 75% stock.
+
+A smaller miss of the same kind: the makers' note on changing batch size says the smoothing strength should be adjusted along with the step size. We scaled the step size for 32 photos at a time and left the smoothing as it was.
+
+**The cheap test, not yet run.** Blend the weights of the stock finder and the saved pass 10 at a few ratios (for example 70% stock, 30% taught) and mark each blend. This needs no training, about 15 minutes on Colab. It is a known method (WiSE-FT, 2022) for keeping old ability after fine-tuning, and it is roughly what the makers' smoothing setting would have done for us.
+
+### What the research says about the problem as a whole
+
+- Adding a kind to a trained detector is called **class-incremental object detection**. It is a known hard problem, and some loss on the old kinds is the documented, expected outcome.
+- The main known cause is old things appearing in the new lessons without labels, so the model learns they are "nothing". We avoided that by keeping COCO's boxes for all 80 kinds on every lesson photo.
+- The standard further remedy is **distillation**: the old model's answers are used as a teacher while the new one trains. We do not do this.
+- We never ran a **control**: the same training without faces. It would show whether faces cause the loss or the recipe does by itself.
+
+Sources: [D-FINE repository](https://github.com/Peterande/D-FINE), [CL-DETR](https://arxiv.org/pdf/2304.03110v1.pdf), [Index-Aligned Query Distillation](https://arxiv.org/html/2508.11339v1), [MD-DETR](https://arxiv.org/html/2403.14797v2), [WiSE-FT](https://arxiv.org/abs/2109.01903v2).
 
 ## 10. Mistakes, in one place
 
@@ -400,7 +475,9 @@ for m in (0.4, 0.3):                 # the app's pass mark, and the rule's pass 
 | The agreed rule was at pass mark 0.3, the app runs at 0.4 | Mac check 1 | Both are reported |
 | I advised stopping at pass 10 and said more passes would not help | Reading the makers' recipes afterwards | The plain-finish test |
 | I named "steps too large" as the cause without a test | Checking the gentler notebook before handing it over | That notebook was dropped unrun |
-| I named "no plain passes" as the likely cause | The plain passes are not recovering so far | Stated as likely wrong, the exam will confirm |
+| I named "no plain passes" as the likely cause | Four plain passes did not bring the 80 kinds back | Recorded as wrong |
+| The run was built from the makers' from-nothing recipe, not their fine-tune recipe, so the smoothed copy dropped the stock weights at once | Web search, then reading every fine-tune recipe they publish | Explanation 3, to be tested |
+| No control run without faces | Reading the research on this problem | Listed as an open test |
 
 ## 11. What is established, and what is not
 
@@ -410,7 +487,8 @@ for m in (0.4, 0.3):                 # the app's pass mark, and the rule's pass 
 - Widening from 80 to 81 kinds costs nothing by itself.
 - Faces reach YuNet's level in under 10 passes on 9,065 photos.
 - The taught finder exports to a 15.5 MB browser file that matches the trained model.
-- With this recipe the 80 kinds lose 1 to 3 points, and the loss is real, not only lower sureness.
+- With this recipe the 80 kinds lose about 1.5 points found, or 2 points on COCO's standard mark, at every pass looked at. The loss is real, not only lower sureness.
+- Passes on plain photos at the end improve faces and do not restore the 80 kinds.
 
 **Not established:**
 
@@ -421,8 +499,11 @@ for m in (0.4, 0.3):                 # the app's pass mark, and the rule's pass 
 
 | Idea | Cost |
 |---|---|
-| Smaller steps for the old parts, full steps for the new row, ending on plain photos | about 1.5 hours on Colab |
+| Blend the stock weights with the taught ones (section 9, explanation 3) | about 15 minutes on Colab, no training |
+| Rerun with the makers' fine-tune settings for smoothing and warm-up | about 1.5 hours on Colab |
+| A control run without faces | about 1.5 hours on Colab |
 | Rehearse on more COCO photos (29,000 instead of 9,065) | about 3 times the cost per pass |
+| Distillation from the stock finder | new code, then a run |
 | Keep YuNet | nothing. It works today |
 
 ## 12. Cost so far
@@ -431,7 +512,7 @@ for m in (0.4, 0.3):                 # the app's pass mark, and the rule's pass 
 |---|---|---|
 | Gate, two runs | 15 minutes | 0.4 |
 | Training run 1, passes 1 to 10, with the extra cell | 1 hour 50 minutes | 2.5 |
-| Plain finish (running) | about 50 minutes | 1.2 |
+| Plain finish, 4 passes | 32 minutes | 0.7 |
 | Everything on the Mac | | 0 |
 
 ## 13. Files
@@ -454,5 +535,6 @@ for m in (0.4, 0.3):                 # the app's pass mark, and the rule's pass 
 | `colab/dfine_faces_finish.ipynb` | The plain finish |
 | `runs/dfine_faces_run1/` (not in git) | The taught finder and the raw Mac printouts |
 | Google Drive `hidden-stickers/dfine_faces_run1/` | Every saved pass of run 1 |
+| Google Drive `hidden-stickers/dfine_faces_run1_finish/` | Passes 11 to 14 and `dfine_faces_finish.onnx` |
 
 The makers' code: https://github.com/Peterande/D-FINE (Apache 2.0). YuNet: OpenCV model zoo (MIT).
