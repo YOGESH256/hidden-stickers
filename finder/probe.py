@@ -52,7 +52,7 @@ class Ours:
 
     @torch.no_grad()
     def describe(self, pictures: torch.Tensor) -> torch.Tensor:
-        x = F.interpolate(pictures, size=(own.SIZE, own.SIZE), mode="bilinear", align_corners=False)
+        x = F.interpolate(pictures, size=(self.model.size, self.model.size), mode="bilinear", align_corners=False)
         net, skips = self.model.net, []
         for i, layer in enumerate(net.down):
             x = layer(x)
