@@ -80,9 +80,15 @@ def main() -> None:
     print(f"  {narrow.name}: {narrow.stat().st_size / 1e6:.1f} MB (16-bit numbers; 32-bit in and out)")
     (OUT / "kinds.json").write_text(json.dumps([model.model.config.id2label[i] for i in range(len(model.model.config.id2label))]))
 
+    # The two runtimes hand back the 300 guesses in a different order, so guesses are paired, the closest first.
     files = [item["file"] for item in listing()["exam"]][:20]
+
+    def listed(scores: np.ndarray, boxes: np.ndarray, least: float) -> list[tuple]:
+        sure = 1 / (1 + np.exp(-scores[0]))
+        return [(float(sure[q].max()), int(sure[q].argmax()), boxes[0][q]) for q in range(len(sure)) if sure[q].max() > least]
+
     for path in (wide, narrow):
-        run, worst_score, worst_box, same, spent = session(path), 0.0, 0.0, 0, 0.0
+        run, score_gaps, side_gaps, counts, spent = session(path), [], [], [0, 0, 0], 0.0
         for file in files:
             x = pixels(file)
             with torch.no_grad():
@@ -90,13 +96,17 @@ def main() -> None:
             started = time.perf_counter()
             got_scores, got_boxes = run.run(["scores", "boxes"], {"picture": x})
             spent += time.perf_counter() - started
-            ours, theirs = scores.sigmoid().numpy(), 1 / (1 + np.exp(-got_scores))
-            worst_score, worst_box = max(worst_score, float(np.abs(ours - theirs).max())), max(worst_box, float(np.abs(boxes.numpy() - got_boxes).max()))
-            keep = lambda s: {(int(q), int(k)) for q, k in zip(*np.where(s[0] > 0.3))}
-            same += keep(ours) == keep(theirs)
-        print(f"  {path.name} against PyTorch on {len(files)} exam photos: largest difference in a score {worst_score:.5f}, in a box side {worst_box:.5f} (shares of the photo); "
-              f"same set of guesses above 0.3 on {same} of {len(files)}; {spent / len(files) * 1000:.0f} ms a photo here on 4 processor threads")
-
+            ours, theirs = listed(scores.numpy(), boxes.numpy(), 0.3), listed(got_scores, got_boxes, 0.05)
+            pairs = sorted((abs(a[0] - b[0]) + float(np.abs(a[2] - b[2]).max()), i, j) for i, a in enumerate(ours) for j, b in enumerate(theirs) if a[1] == b[1] and float(np.abs(a[2] - b[2]).max()) < 0.1)
+            used_i, used_j = set(), set()
+            for _, i, j in pairs:
+                if i not in used_i and j not in used_j:
+                    used_i.add(i), used_j.add(j)
+                    score_gaps.append(abs(ours[i][0] - theirs[j][0]))
+                    side_gaps.append(float(np.abs(ours[i][2] - theirs[j][2]).max()))
+            counts[0], counts[1], counts[2] = counts[0] + len(ours), counts[1] + sum(g[0] > 0.3 for g in theirs), counts[2] + len(used_i)
+        print(f"  {path.name} against PyTorch on {len(files)} exam photos, guesses above 0.3: PyTorch {counts[0]}, this file {counts[1]}, paired {counts[2]}; "
+              f"largest difference in sureness {max(score_gaps):.5f} (middle {np.median(score_gaps):.5f}), in a box number {max(side_gaps):.5f}; {spent / len(files) * 1000:.0f} ms a photo here on 4 processor threads")
 
 if __name__ == "__main__":
     main()
