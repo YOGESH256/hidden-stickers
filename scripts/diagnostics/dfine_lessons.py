@@ -8,7 +8,10 @@ Written to data/dfine_faces/ (not kept in git):
                            (all 80 kinds, small things too, as D-FINE nano was first taught), and YuNet's face boxes as kind 80
     instances_val.json     the same for the 500 exam photos, which no finder of ours has learned from
     instances_val80.json   the exam photos without the faces: for checking that a widened finder still scores what it scored
-    photos_train.txt, photos_val.txt   where each photo comes from ("val2017/000000000139.jpg"), for laying out the folders
+    instances_valface.json the exam photos with only the faces: how well faces are found, on their own
+    instances_held.json    the 213 photos held back from our own finder's lessons: the training code marks every pass
+                           on these and keeps the best, so the exam photos are not used for choosing
+    photos_train.txt, photos_val.txt, photos_held.txt   where each photo comes from ("val2017/000000000139.jpg"), for laying out the folders
     check.jpg              20 of the training photos with their boxes drawn on, to look at
 
 The kinds are numbered 0 to 80, COCO's 80 in COCO's own order and then "face": the official code is told
@@ -38,8 +41,10 @@ def main() -> None:
     split = listing()
     train = [item["file"] for item in split["train"]]
     order = np.random.default_rng(0).permutation(len(train))  # the same split as finder/train_own.py: the first 213 stay held back
-    wanted = {"train": [("val2017", train[i]) for i in sorted(order[max(1, int(len(order) * HELD_BACK)) :].tolist())] + [("train2017", item["file"]) for item in json.loads(MORE_LIST.read_text())],
-              "val": [("val2017", item["file"]) for item in split["exam"]]}
+    n_held = max(1, int(len(order) * HELD_BACK))
+    wanted = {"train": [("val2017", train[i]) for i in sorted(order[n_held:].tolist())] + [("train2017", item["file"]) for item in json.loads(MORE_LIST.read_text())],
+              "val": [("val2017", item["file"]) for item in split["exam"]],
+              "held": [("val2017", train[i]) for i in sorted(order[:n_held].tolist())]}
     notes = {}
     for folder, name in (("val2017", "instances_val2017.json"), ("train2017", "instances_train2017.json")):
         print(f"reading {name}...", flush=True)
@@ -79,6 +84,7 @@ def main() -> None:
         (OUT / f"photos_{name}.txt").write_text("\n".join(f"{folder}/{file}" for folder, file in photos) + "\n")
         if name == "val":
             (OUT / "instances_val80.json").write_text(json.dumps({"images": images, "annotations": [a for a in annotations if a["category_id"] != FACE], "categories": categories[:FACE]}))
+            (OUT / "instances_valface.json").write_text(json.dumps({"images": images, "annotations": [a for a in annotations if a["category_id"] == FACE], "categories": categories[FACE:]}))
         faces = [a for a in annotations if a["category_id"] == FACE]
         widths = np.array(face_widths)
         print(f"{name}: {len(images)} photos | {len(annotations) - len(faces)} COCO boxes ({sum(a['iscrowd'] for a in annotations)} of them crowd blobs, which training skips) | "

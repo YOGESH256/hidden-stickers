@@ -35,6 +35,8 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=0.0002, help="step size for the searching part")
     parser.add_argument("--eyes-lr", type=float, default=0.0001, help="step size for the eyes (the backbone)")
     parser.add_argument("--plain-from", type=int, default=None, help="the pass from which photos are no longer zoomed, cropped or recoloured (default: the last tenth)")
+    parser.add_argument("--print-every", type=int, default=10, help="steps between progress lines")
+    parser.add_argument("--save-every", type=int, default=1, help="passes between numbered copies of the weights (the newest and the best are saved every pass anyway)")
     parser.add_argument("--out", required=True, help="where the training code saves its files")
     args = parser.parse_args()
 
@@ -45,8 +47,8 @@ def main() -> None:
     settings["num_classes"] = args.kinds
     settings["remap_mscoco_category"] = False
     settings["epochs"] = args.passes
-    settings["print_freq"] = 10
-    settings["checkpoint_freq"] = 1
+    settings["print_freq"] = args.print_every
+    settings["checkpoint_freq"] = args.save_every
     settings["optimizer"]["lr"] = args.lr
     for group in settings["optimizer"]["params"]:
         if "lr" in group:  # the two groups for the eyes
