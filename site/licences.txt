@@ -6,18 +6,27 @@ Our own work
 cutter.onnx   the cut-out model   trained by us from scratch
 judge.onnx    the judge           trained by us from scratch
 
-Ready-made, used as their makers released them
-----------------------------------------------
+Ready-made, and changed by us
+-----------------------------
 dfine.onnx    D-FINE nano, a finder of things
               "D-FINE: Redefine Regression Task of DETRs as Fine-grained Distribution Refinement"
               Yansong Peng, Hebei Li, Peixi Wu, Yueyi Zhang, Xiaoyan Sun, Feng Wu
-              https://github.com/Peterande/D-FINE   weights: ustc-community/dfine-nano-coco
-              Apache License 2.0 (full text below). Changed by us only in file format:
-              its numbers are stored as an ONNX file so that a browser can run them.
+              https://github.com/Peterande/D-FINE   weights: dfine_n_coco.pth (release dfinev1.0)
+              Apache License 2.0 (full text below).
+              CHANGED BY US (December 2026): the makers' model knows 80 kinds of thing. We trained
+              it further, with the makers' own training code, on 9,065 photos from the COCO dataset
+              so that it also finds an 81st kind, faces. All of its numbers changed in that training.
+              It is stored as an ONNX file so that a browser can run it.
 
-yunet.onnx    YuNet, a finder of faces, from the OpenCV model zoo, unchanged
+Used to make the lessons, not part of this page
+-----------------------------------------------
+YuNet         a finder of faces, from the OpenCV model zoo. The face boxes D-FINE nano learned from
+              were drawn by YuNet on the lesson photos. YuNet itself is not shipped with this page.
               https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
               MIT License, Copyright (c) 2020 Shiqi Yu (full text below).
+
+COCO          the photos and the boxes for the 80 kinds in those lessons.
+              https://cocodataset.org   annotations: Creative Commons Attribution 4.0.
 
 ort/          ONNX Runtime Web, the program that runs the models in the browser
               https://github.com/microsoft/onnxruntime   MIT License, Copyright (c) Microsoft Corporation.

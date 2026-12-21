@@ -15,8 +15,7 @@ The app in the browser (`site/`):
 
 | Step | What does it | Made by |
 |---|---|---|
-| Find the things in the photo | D-FINE nano, one look at 640 pixels (`finder/ready.py`) | ready-made, Apache 2.0 |
-| Find the faces | YuNet | ready-made, MIT |
+| Find the things and the faces in the photo | D-FINE nano, one look at 640 pixels (`finder/ready.py`) | ready-made (Apache 2.0), then taught faces by us |
 | Cut each thing out | box-aware U-Net (`cutout/train_boxed.py`) | trained here, from scratch |
 | Judge: score each sticker, best first | small judge (`judge/distil.py`) | trained here, from scratch |
 | White edge, 512 x 512, WebP under 100 KB | `sticker/make.py`, `site/app.js` | plain code |
@@ -35,9 +34,27 @@ more on our own exam:
 
 ![How many things each finder finds](docs/img/1_finders_compared.svg)
 
-Being worked on: teaching D-FINE nano a new kind of thing ourselves, starting
-with "face" so that YuNet is no longer needed, then the "other things" our
-own finder used to box (`docs/JOURNEY.md`, section 12).
+**One finder for things and faces (21 December 2026, evening).** D-FINE nano
+knows 80 kinds of thing and no faces, so faces first came from a second
+ready-made finder, YuNet. We then taught D-FINE nano an 81st kind, "face",
+ourselves, with its makers' training code and YuNet's boxes as the lessons.
+The app now runs that one finder and YuNet is gone from it.
+[`docs/TEACHING_FACES.md`](docs/TEACHING_FACES.md) is the full record, with
+the code, every result and every mistake.
+
+| On the 500 exam photos | D-FINE nano + YuNet | D-FINE nano taught faces, alone |
+|---|---|---|
+| Faces found, of the 45 an independent model marked | 42 | 42 |
+| Things found at the app's pass mark (the 80 kinds) | 83.7% | 82.2% |
+| Real things that become a good sticker (whole chain) | 79.4% | 77.8% |
+| Stickers that match no real thing | 23.3% | 23.8% |
+
+The trade is stated plainly: one model now does both jobs, and it finds about
+1.5 in 100 fewer everyday things than before. Why it loses those is not yet
+proven; `colab/dfine_faces_why.ipynb` is the test built to find out.
+
+Being worked on: that cause, a comparison of full fine-tuning with LoRA
+(`scripts/diagnostics/dfine_lora_trial.py`), and a better judge.
 
 ## The state before: everything our own (19 December 2026)
 

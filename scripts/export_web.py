@@ -9,11 +9,11 @@ layers and numbers that other programs can run, including a browser.
 
 Written into site/models/:
 
-    dfine.onnx    D-FINE nano, the ready-made finder (finder/ready.py): photo in, 300 guesses out
-    yunet.onnx    YuNet, the ready-made face finder, copied as downloaded
+    dfine.onnx    the finder (finder/ready.py): D-FINE nano taught faces by us, photo in, 300 guesses out.
+                  (Without the taught file: the makers' D-FINE nano, and yunet.onnx for faces.)
     cutter.onnx   our box-aware cut-out model: photo and box in, shape out
     judge.onnx    our small judge (judge/distil.py): sticker in, score out
-    kinds.json    the 80 names D-FINE nano answers with, in order
+    kinds.json    the names the finder answers with, in order: COCO's 80 kinds, then "face"
 
 In our own two models every number is stored in 16 bits instead of 32, which
 halves them (cutter about 16 MB, judge about 9 MB). D-FINE nano stays in 32
@@ -94,14 +94,41 @@ def main() -> None:
         export_cutter()
     if "judge" in parts:
         export_judge()
-    (OUT / "kinds.json").write_text(json.dumps(finder.KINDS[: finder.COCO]))  # COCO's 80 kinds, the order D-FINE nano answers in
+    # The names the finder answers with, in its order: COCO's 80 kinds, and "face" for the finder we taught faces.
+    (OUT / "kinds.json").write_text(json.dumps(finder.KINDS[: finder.COCO] + (["face"] if ready.TAUGHT.exists() else [])))
     for old in ("finder.onnx", "judge.json", "cutter.half.onnx", "finder.half.onnx"):  # files of earlier versions of the app
         (OUT / old).unlink(missing_ok=True)
 
 
+def export_taught() -> None:
+    """D-FINE nano taught faces: the file made on Colab (colab/dfine_faces_train.ipynb) is checked and copied."""
+    from finder.train_own import listing
+
+    print("finder (D-FINE nano, taught faces by us: finder/ready.py, docs/TEACHING_FACES.md):")
+    path = OUT / "dfine.onnx"
+    shutil.copyfile(ready.TAUGHT, path)
+    run = session(path)
+    shapes = {o.name: o.shape for o in run.get_outputs()}
+    if [i.name for i in run.get_inputs()] != ["picture"] or shapes != {"scores": [1, 300, finder.COCO + 1], "boxes": [1, 300, 4]}:
+        raise SystemExit(f"{ready.TAUGHT} is not a D-FINE nano with 81 kinds: it answers with {shapes}")
+    things = faces = 0
+    for item in listing()["exam"][:20]:
+        with Image.open(boxed.COCO / "val2017" / item["file"]) as opened:
+            x = (np.asarray(opened.convert("RGB").resize((ready.SIDE, ready.SIDE), Image.Resampling.BILINEAR)).transpose(2, 0, 1)[None] / 255).astype(np.float32)
+        sure = 1 / (1 + np.exp(-run.run(["scores"], {"picture": x})[0][0]))
+        is_face = sure.argmax(axis=-1) == finder.COCO
+        things += int(((sure.max(axis=-1) > ready.MARK) & ~is_face).sum())
+        faces += int(((sure.max(axis=-1) > ready.FACE_MARK) & is_face).sum())
+    print(f"  {path.relative_to(ROOT)}  {path.stat().st_size / 1e6:.1f} MB  81 kinds, the last one faces | on 20 exam photos: {things} things above {ready.MARK}, {faces} faces above {ready.FACE_MARK}")
+    (OUT / "yunet.onnx").unlink(missing_ok=True)  # the app no longer loads it
+
+
 def export_finders() -> None:
-    print("finders (ready-made, not trained here: finder/ready.py):")
     OUT.mkdir(parents=True, exist_ok=True)
+    if ready.TAUGHT.exists():
+        export_taught()
+        return
+    print("finders (ready-made, not trained here: finder/ready.py):")
     path = OUT / "dfine.onnx"
     ready.export(path)
     print(f"  {path.relative_to(ROOT)}  {path.stat().st_size / 1e6:.1f} MB  D-FINE nano, 32-bit")

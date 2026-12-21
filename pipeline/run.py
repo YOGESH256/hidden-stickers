@@ -3,7 +3,7 @@
     python -m pipeline.run party.jpg
     python -m pipeline.run party.jpg --out-dir my_stickers/ --captions
     python -m pipeline.run party.jpg --sam             # cut out with ready-made SAM instead
-    python -m pipeline.run party.jpg --ready-finder    # find as the browser app does: D-FINE nano and YuNet
+    python -m pipeline.run party.jpg --ready-finder    # find as the browser app does: D-FINE nano taught faces
 
 What happens, in order:
 
@@ -86,7 +86,7 @@ class Models:
     size: int = 0  # the photo size our U-Net was trained at
     own_finder: Any = None  # finder.own.Finder: finds things instead of Florence-2 when present
     generous: bool = False  # our own finder proposes many more boxes (finder.own.GENEROUS_MARK, pieces); needs a judge
-    ready: Any = None  # finder.ready.Finders: D-FINE nano and YuNet, the finders the browser app uses
+    ready: Any = None  # finder.ready.Finders: D-FINE nano taught faces, the finder the browser app uses
     judge: Any = None  # judge.model.Judge, when one has been trained
     captioner: Any = None  # caption.write.Captioner, when captions are on
 
@@ -391,7 +391,7 @@ def main() -> None:
     parser.add_argument("--out-dir", type=Path, default=None, help="default: <photo name>_stickers next to the photo")
     parser.add_argument("--sam", action="store_true", help="cut out with ready-made SAM instead of our own model")
     parser.add_argument("--own-finder", action="store_true", help="find things with our own finder instead of Florence-2")
-    parser.add_argument("--ready-finder", action="store_true", help="find things with D-FINE nano and faces with YuNet, as the browser app does (finder/ready.py)")
+    parser.add_argument("--ready-finder", action="store_true", help="find things and faces with D-FINE nano taught faces, as the browser app does (finder/ready.py)")
     parser.add_argument("--generous", action="store_true", help="with --own-finder: propose many more boxes (lower pass mark, zoomed-in pieces) and leave the sorting to the judge")
     parser.add_argument("--model", type=Path, default=CUTTER, help="which of our trained cut-out models to use")
     parser.add_argument("--captions", action="store_true", help="write a short caption under each sticker")

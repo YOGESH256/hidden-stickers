@@ -1,6 +1,6 @@
 # Teaching D-FINE nano a new kind: faces
 
-Written 21 December 2026. Status: **in progress**. Run 1 and its plain finish are done and marked. The cause of the loss on the 80 kinds is narrowed down but not proven (section 9).
+Written 21 December 2026. Status: **the taught finder is in the live app** (section 12). The cause of the loss on the 80 kinds is narrowed down but not proven (section 9), and the tests for it are built.
 
 This is the full record of one piece of work: what was tried, in what order, why, the code that did it with comments, every result, and every mistake. It continues from section 12 of [JOURNEY.md](JOURNEY.md).
 
@@ -10,7 +10,7 @@ This is the full record of one piece of work: what was tried, in what order, why
 - Faces come from a second small file, **YuNet** (0.23 MB).
 - The question: can we teach D-FINE nano an 81st kind, "face", so that one file does both jobs? Faces are the trial. The real prize is knowing how to teach it **any** new kind.
 - **Answer so far: yes, it learns faces, as well as YuNet finds them. But it gets 1 to 3 points worse at the 80 kinds it already knew.** That loss is not solved yet.
-- Nothing on the live site has changed. YuNet stays until a taught finder is at least as good as what is live.
+- **Since the evening of 21 December the live app runs the taught finder alone**, without YuNet. The owner chose this knowing the cost: about 1.5 everyday things in 100. On the owner's own four photos it made the same or better stickers (section 12).
 
 | Question | Answer | Where |
 |---|---|---|
@@ -19,6 +19,7 @@ This is the full record of one piece of work: what was tried, in what order, why
 | Does it learn faces? | Yes: 42 of 45 faces, the same as YuNet | Section 7 |
 | Does it keep the 80 kinds? | Not fully: 83.7% found falls to 82.2% | Section 7 |
 | Does the whole app get better without YuNet? | No: 79.4% good stickers falls to 77.8% | Section 7 |
+| Is it in the app? | Yes, since 21 December, by the owner's choice | Section 12 |
 | Why does it lose the 80 kinds? | **Not proven.** One explanation tested and wrong, one dropped untested, one found in the makers' recipes and not yet tested | Sections 8, 9 |
 
 ## 1. Words used here
@@ -582,7 +583,39 @@ Sources: [D-FINE repository](https://github.com/Peterande/D-FINE), [CL-DETR](htt
 | Distillation from the stock finder | new code, then a run |
 | Keep YuNet | nothing. It works today |
 
-## 12. Cost so far
+## 12. In the app
+
+On the evening of 21 December 2026 the owner decided to put the taught finder in the app, knowing the cost measured in section 7. The file is run 1's pass 7 (`dfine_faces_pick.onnx`), the one that went through every check in section 7.
+
+**What changed in the app** (`site/app.js`, `finder/ready.py`):
+
+| | Before | After |
+|---|---|---|
+| Files loaded for finding | `dfine.onnx` (80 kinds) and `yunet.onnx` | `dfine.onnx` (81 kinds, the last one "face") |
+| Pass mark for things | 0.4 | 0.4 |
+| Pass mark for faces | 0.7 (YuNet's scale) | 0.3 (the taught finder's scale) |
+| Two boxes on one face | YuNet's own rule | The surer one stays when they overlap by 0.3 or more |
+
+**Why 0.3 for faces.** On the exam it gives the same number of head stickers in the gold row as YuNet did (0.14 a photo), and on the owner's photos it finds both faces of the couple and both on the bike photo, where 0.4 finds one each.
+
+**The owner's four photos, in a real browser** (`results/19_one_finder_own_photos.txt`):
+
+| Photo | Before: gold row | After: gold row |
+|---|---|---|
+| Bike | 2 faces, 2 people | 2 faces, 2 people, the motorcycle |
+| Cat | a chair | the cat |
+| Couple | 2 people, 1 face | 2 people, 1 face, and the second face behind "show more" |
+| Group | 5 faces, 4 people | 5 faces, 4 people |
+
+Four photos prove nothing about the average, and the exam says the average is slightly worse for everyday things. They do show that nothing the owner cares about broke.
+
+**What a visitor gains:** nothing they can see. One file less to load (0.23 MB), one model less to start.
+
+**What the project gains:** the app now runs a model we trained, and the method for adding a kind is proven end to end, from lessons to browser.
+
+**Licence.** D-FINE nano is under Apache 2.0, which asks that changed files say so. `site/licences.txt` now states that the model was trained further by us and how. YuNet (MIT) is no longer shipped and is credited there as the maker of the lessons' face boxes.
+
+## 13. Cost so far
 
 | Session | Time | Units (about) |
 |---|---|---|
@@ -591,7 +624,7 @@ Sources: [D-FINE repository](https://github.com/Peterande/D-FINE), [CL-DETR](htt
 | Plain finish, 4 passes | 32 minutes | 0.7 |
 | Everything on the Mac | | 0 |
 
-## 13. Files
+## 14. Files
 
 | File | What it is |
 |---|---|

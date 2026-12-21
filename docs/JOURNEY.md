@@ -12,10 +12,10 @@ printed by a script in this repository; section 13 says which.
 
 | | Before (until 21 Dec 2026) | Now |
 |---|---|---|
-| Finder | Our own, trained from scratch | D-FINE nano, ready-made, plus YuNet for faces |
+| Finder | Our own, trained from scratch | D-FINE nano, ready-made, then taught faces by us (section 12) |
 | Cut-out model | Our own | Our own, unchanged |
 | Judge | Our own | Our own, unchanged |
-| Real things that become a good sticker | 61 in 100 | 84 in 100 |
+| Real things that become a good sticker | 61 in 100 | 84 in 100 with the makers' D-FINE nano (the chain check of section 6) |
 | Stickers that match no real thing | 44 in 100 | 23 in 100 |
 | Time per photo in the browser (M1 laptop) | 1.2 s | 0.6 s |
 | Download on the first photo | 55 MB | 56 MB |
@@ -31,6 +31,9 @@ What happened, in four sentences:
    size, taught by specialists, found far more on our own exam.
 4. So the app now finds with that ready-made finder, and we are learning to
    teach it new kinds of thing ourselves.
+5. The first kind we taught it is faces. Since the evening of 21 December the
+   app runs that one taught finder for things and faces. It costs about 1.5
+   everyday things in 100; section 12 says what was gained and lost.
 
 ![How many things each finder finds](img/1_finders_compared.svg)
 
@@ -38,10 +41,9 @@ What happened, in four sentences:
 
 ```mermaid
 flowchart LR
-    P[Photo] --> F1["D-FINE nano<br/>finds things<br/>one look, 640 px"]
-    P --> F2["YuNet<br/>finds faces"]
-    F1 --> C["Our cut-out model<br/>keeps the thing in each box"]
-    F2 --> H["Head stickers<br/>trimmed from the person's cut-out"]
+    P[Photo] --> F1["D-FINE nano, taught faces by us<br/>finds things and faces<br/>one look, 640 px"]
+    F1 -- things --> C["Our cut-out model<br/>keeps the thing in each box"]
+    F1 -- faces --> H["Head stickers<br/>trimmed from the person's cut-out"]
     C --> H
     C --> J["Our judge<br/>scores every sticker"]
     H --> J
@@ -51,8 +53,7 @@ flowchart LR
 
 | File the browser loads | Job | Size | Made by |
 |---|---|---|---|
-| `dfine.onnx` | Boxes the things in the photo (80 kinds) | 15.5 MB | Ready-made: D-FINE nano, Apache 2.0 |
-| `yunet.onnx` | Boxes the faces | 0.23 MB | Ready-made: YuNet, MIT |
+| `dfine.onnx` | Boxes the things in the photo (80 kinds) and the faces | 15.5 MB | D-FINE nano (Apache 2.0), trained further by us to add faces |
 | `cutter.onnx` | Keeps only the thing in each box | 15.7 MB | Us, from scratch |
 | `judge.onnx` | Scores each finished sticker | 9.4 MB | Us, from scratch |
 | `ort/` | Runs the models in the browser | 14.9 MB | ONNX Runtime Web, MIT |
@@ -260,8 +261,11 @@ big enough for a head sticker.
 | YuNet, a small ready-made face finder | 42 of 45 | 19 of 20 | 0.23 MB | 13 ms |
 | Our old finder, one look, face boxes only | 25 of 45 | 18 of 20 | 15.4 MB | 100 ms |
 
-YuNet is used. Its licence is MIT (Copyright 2020 Shiqi Yu), read from its
-own folder in OpenCV's model zoo.
+YuNet was used in the app from the morning to the evening of 21 December.
+Its licence is MIT (Copyright 2020 Shiqi Yu), read from its own folder in
+OpenCV's model zoo. Since then D-FINE nano finds the faces itself, having
+learned them from YuNet's boxes (section 12): 42 of the same 45 faces, 19 of
+the 20 big ones, the same as YuNet.
 
 ## 10. Flaws found on the way
 
@@ -278,21 +282,41 @@ own folder in OpenCV's model zoo.
 ## 11. What is live, and its known weak spots
 
 The app at https://hidden-stickers.pages.dev runs the chain in section 1 with
-these settings (`site/app.js`): D-FINE nano's pass mark 0.4, repeats chosen
-by judge score times sureness, boxes inside a surer box of the same kind
-dropped, YuNet's pass mark 0.7.
+these settings (`site/app.js`): the finder's pass mark 0.4 for things and 0.3
+for faces, repeats chosen by judge score times sureness, boxes inside a surer
+box of the same kind dropped, of two boxes on one face the surer kept.
 
 | Weak spot | Detail |
 |---|---|
 | No "other things" | The old finder also boxed things outside COCO's 80 kinds (a hat, a toy), learned from Florence-2. D-FINE nano cannot |
 | The inside-box rule | Fixes doubled people; costs about 3 good stickers in 100 on the exam, and can drop a person standing in front of another |
 | The judge | See section 10 |
+| The taught finder finds fewer everyday things | 82.2% against 83.7% for the makers' model at the app's pass mark, and 77.8% against 79.4% good stickers through the whole chain. The cause is not proven (TEACHING_FACES.md, section 9) |
 | Phones | Timed on an M1 laptop only |
 | The exam is not the owner's taste | It rewards matching COCO's outlines. It does not ask whether a sticker is worth sending |
 
 ## 12. What we are doing next: teaching D-FINE nano a new kind
 
-**The full record of this work, with code, every result and every mistake, is in [TEACHING_FACES.md](TEACHING_FACES.md).** What follows here is the plan as it stood before the first run.
+**The full record of this work, with code, every result and every mistake, is in [TEACHING_FACES.md](TEACHING_FACES.md).**
+
+**Outcome (21 December 2026, evening): the taught finder is in the app.**
+
+| | D-FINE nano + YuNet | D-FINE nano taught faces, alone |
+|---|---|---|
+| Faces found, of 45 marked by Florence-2 | 42 | 42 |
+| Things found at the app's pass mark | 83.7% | 82.2% |
+| Real things that become a good sticker | 79.4% | 77.8% |
+| Stickers that match no real thing | 23.3% | 23.8% |
+| Head stickers a photo, in the gold row | 0.14 | 0.14 |
+| Files the browser loads for finding | 2 | 1 |
+
+On the owner's four photos the one finder made the same or better stickers:
+both faces of the couple (YuNet gave one), both faces on the bike photo, and
+on the cat photo a cat where the old pair gave a chair
+(`results/19_one_finder_own_photos.txt`). The owner chose to ship it knowing
+the cost of about 1.5 everyday things in 100.
+
+What follows is the plan as it stood before the first run.
 
 The aim is not to remove a 0.23 MB face finder. It is to learn to teach
 D-FINE nano a kind of thing it does not know. "Face" is the practice case,
@@ -368,8 +392,8 @@ runs behind this page are in [`docs/results/`](results/).
 
 | Thing | Used how | Licence or terms |
 |---|---|---|
-| D-FINE nano (`ustc-community/dfine-nano-coco`) | In the app, as released, written as an ONNX file | Apache 2.0 |
-| YuNet (`face_detection_yunet_2023mar.onnx`) | In the app, unchanged | MIT |
+| D-FINE nano (`dfine_n_coco.pth`, the makers' release) | In the app, trained further by us on 9,065 COCO photos to add faces, written as an ONNX file. The change is stated in `site/licences.txt`, as its licence asks | Apache 2.0 |
+| YuNet (`face_detection_yunet_2023mar.onnx`) | Drew the face boxes of the lessons. In the app only on 21 December, no longer shipped | MIT |
 | ONNX Runtime Web | Runs the models in the browser | MIT |
 | Florence-2 | Teacher only: face boxes and sticker scores. Never shipped | As published by its makers |
 | EfficientNet-B0, DINOv2 small | Tests only. Never shipped | As published by their makers |

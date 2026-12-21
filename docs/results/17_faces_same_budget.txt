@@ -1,0 +1,14 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/same_budget.py runs/dfine_faces_run1/dfine_faces_pick.onnx
+ stock pass mark  boxes a photo   found   right   |    taught: pass mark for as many boxes  boxes a photo   found   right  found, change
+             0.5           3.83   78.9%   77.7%   |                                   0.48           3.81   77.6%   77.0%          -1.4
+            0.45           4.33   81.7%   73.6%   |                                   0.43           4.34   80.5%   72.5%          -1.2
+             0.4           4.96   83.7%   69.1%   |                                   0.39           4.92   82.6%   68.5%          -1.1
+            0.35           5.94   86.2%   64.1%   |                                   0.34           5.98   85.3%   62.1%          -0.9
+             0.3           7.36   88.2%   58.5%   |                                   0.29           7.54   88.0%   56.1%          -0.2
+            0.25           9.81   90.5%   51.4%   |                                   0.25           9.53   89.9%   51.1%          -0.6
+
+the same pass mark on both, for comparison:
+   pass mark 0.4: stock 4.96 boxes, found 83.7% | taught 4.76 boxes, found 82.2% (-1.6)
+   pass mark 0.3: stock 7.36 boxes, found 88.2% | taught 7.16 boxes, found 87.5% (-0.7)
+
+the same box drawn by both (overlap 0.9 or more, stock at least 0.3 sure): 3944 boxes; the taught finder's sureness is on average -0.083 against stock's (middle value -0.027)

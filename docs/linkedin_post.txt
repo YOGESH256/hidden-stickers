@@ -1,0 +1,95 @@
+LINKEDIN POST: HIDDEN STICKERS
+Draft written 21 December 2026. Every number below comes from docs/JOURNEY.md
+and docs/TEACHING_FACES.md. Edit freely; the notes at the bottom say what is
+safe to change.
+
+=====================================================================
+VERSION 1: THE FULL STORY (about 330 words)
+=====================================================================
+
+I built a small app that turns one photo into a set of WhatsApp stickers. It runs entirely in your browser. Nothing is uploaded.
+
+Try it: https://hidden-stickers.pages.dev
+
+Three small models do the work, about 41 MB together:
+
+1. A finder draws a box around every person, pet, object and face.
+2. A cut-out model keeps only the thing inside each box.
+3. A judge scores every sticker and shows the best ones first.
+
+The cut-out model and the judge I trained from scratch on a MacBook M1. The finder is where I learned the most.
+
+I first trained my own finder. It found about half of the things in photos it had never seen. I then tried six ideas to improve it: more photos, a teacher model, a second teacher, fairer marking, bigger pictures, borrowed pretrained layers. None of them moved it.
+
+So I stopped guessing and ran three plain checks. They showed the model could learn; my way of teaching it was the limit. Then I put a ready-made open-source finder of half the size (D-FINE nano) through the same exam. It found nearly 9 in 10.
+
+I switched. Good stickers went from 61 to 78 in every 100 real things, junk stickers from 44% down to 24%, and time per photo from 1.2 s to 0.6 s.
+
+That finder knew 80 kinds of thing and no faces. So I taught it an 81st kind myself: faces, fine-tuned on a free-tier GPU. It now finds faces as well as the dedicated face model I had been using, and the app runs one model where it ran two. The honest cost: it finds about 1.5% fewer everyday things than before. I measured that and shipped it knowingly.
+
+What I took away:
+
+- Build the exam before the model. Without 500 held-out photos I would still be guessing.
+- A failed experiment is only useful if you find out why it failed.
+- Measure the well-made thing on your own exam before trying to beat it.
+- Write down the cost of every change, not only the gain.
+
+The whole record, wrong turns included, is written up with charts.
+
+#MachineLearning #ComputerVision #ObjectDetection #LearningInPublic #WebDev
+
+
+=====================================================================
+VERSION 2: SHORT (about 130 words)
+=====================================================================
+
+I built an app that turns one photo into WhatsApp stickers, entirely in the browser. Nothing is uploaded.
+
+https://hidden-stickers.pages.dev
+
+Three small models, about 41 MB: one finds things and faces, one cuts them out, one picks the best stickers.
+
+The lesson was in the finder. My own found half of the things in new photos, and six attempts to improve it changed nothing. A ready-made open-source one of half the size found 9 in 10 on my own exam. I switched, then taught it a new kind, faces, myself.
+
+Good stickers: 61 to 78 in every 100 real things. Time per photo: 1.2 s to 0.6 s.
+
+Biggest takeaway: build the exam before the model.
+
+#MachineLearning #ComputerVision #LearningInPublic
+
+
+=====================================================================
+NOTES (not part of the post)
+=====================================================================
+
+Where each number comes from
+  about 41 MB          dfine 15.5 + cutter 15.7 + judge 9.4 MB. With the program
+                       that runs them (14.9 MB) the first download is about 56 MB.
+  about half           own finder, 52% of things found with its 5 surest boxes
+  nearly 9 in 10       D-FINE nano, 88.2% found at pass mark 0.3
+  61 to 78             things that get a good sticker through the whole chain:
+                       61% with the own finder, 77.8% with the finder that is live now
+                       (it was 79.4% with the two-model version, 84% in the first chain check)
+  44% to 24%           stickers that match no real thing: 44% before, 23.8% now
+  1.2 s to 0.6 s       per photo in the browser on an M1 laptop
+  1.5% fewer           82.2% against 83.7% of everyday things found at the app's pass mark
+  as well as           42 of 45 faces, the same as YuNet, the face model it learned from
+
+Credits worth adding in a comment or the post, as you prefer
+  D-FINE nano by Peng et al. (Apache 2.0): https://github.com/Peterande/D-FINE
+  YuNet face detector (OpenCV model zoo, MIT) drew the face boxes used as lessons
+  COCO dataset for photos and boxes
+  ONNX Runtime Web runs the models in the browser
+
+Choices that are yours
+  The repository is private. The line "written up with charts" points at nothing a
+  reader can open. Either make the repository public and add its link, or drop that line.
+  If you used an AI coding assistant and want to say so, one honest line is enough,
+  for example: "Built with an AI pair programmer; the decisions and the mistakes are mine."
+  A screenshot or short screen recording of the app helps a post like this far more
+  than any wording. Use a photo you are happy to make public.
+
+Things not to claim
+  That every model is your own: the finder is D-FINE nano, fine-tuned by you.
+  That it is better at everything than before: it finds slightly fewer everyday things.
+  Phone speed: it was timed on a laptop only.

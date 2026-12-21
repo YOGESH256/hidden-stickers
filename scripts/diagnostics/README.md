@@ -34,6 +34,11 @@ Run from the repository's root:
 | `dfine_new_kind.py` | Can D-FINE nano be taught a new kind? 50 photos by heart, with more or less of it free to change. Needs `scipy` |
 | `dfine_lessons.py` | Lesson files for the official D-FINE training code: COCO's boxes plus YuNet's faces |
 | `dfine_official_widen.py`, `dfine_official_config.py` | Room for one more kind in the official weights, and the settings file for the official training code |
+| `dfine_official_export.py`, `dfine_official_mark.py` | A finder trained with the official code as a browser file, and its marks for the 80 kinds and for faces apart |
+| `faces_finetuned.py` | A D-FINE nano taught faces against the stock one (the 80 kinds) and against YuNet and Florence-2 (faces) |
+| `same_budget.py`, `what_was_lost.py` | Is the taught finder truly worse or only less sure, and which things exactly it lost |
+| `dfine_official_mix.py`, `dfine_lessons_why.py`, `dfine_lessons_split.py` | Averages and blends of saved weights, and lesson files for a control run and for a larger held-back set |
+| `dfine_lora_trial.py` | LoRA against full fine-tuning for teaching a new kind, 50 photos by heart, marked on photos not learned from |
 
 Some of these were written against files that have since moved: the files in `runs/dfine_test/`
 (made by `export_dfine.py`) and our old finder as a browser file. They are kept as the record of
