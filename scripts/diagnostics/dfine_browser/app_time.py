@@ -1,9 +1,11 @@
-"""The live app and the test copy of it, timed step by step in a real browser on the same 20 test photos.
+"""The app, timed step by step in a real browser on the 20 test photos.
 
-    PYTHONPATH=. python scripts/diagnostics/dfine_app.py                      # once: puts the test copy's model files in place
     PYTHONPATH=. python scripts/diagnostics/dfine_browser/app_time.py
+    PYTHONPATH=. python scripts/diagnostics/dfine_browser/app_time.py OTHER_FOLDER   # also a second copy of the app, to compare
 
-Each app is served unchanged, with one added script that feeds it the photos and reads its own clock.
+The app is served unchanged, with one added script that feeds it the photos and reads its own clock.
+In December 2026 this timed the app with our own finder (five looks: 592 ms to find, 1,211 ms a photo)
+against a copy with D-FINE nano and YuNet (112 ms and 597 ms); that copy is now site/ itself.
 """
 import statistics
 import sys
@@ -16,13 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
 from cutout import data  # noqa: E402
 
-TEST = data.ROOT / "site_dfine"
-RUNS = (
-    ("live app: our finder, five looks", check.SITE, "", "site"),
-    ("test copy: D-FINE nano, faces from our finder (one look)", TEST, "faces=ours", "site_ours"),
-    ("test copy: D-FINE nano, faces from YuNet", TEST, "faces=yunet", "site_yunet"),
-    ("test copy: D-FINE nano, no faces", TEST, "faces=none", "site_none"),
-)
+RUNS = [("the app (site/)", check.SITE, "", "site")] + [(f"another copy ({Path(folder).name}/)", Path(folder).resolve(), "", "site_other") for folder in sys.argv[1:2]]
 
 
 def main() -> None:

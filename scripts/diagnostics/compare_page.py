@@ -1,7 +1,11 @@
-"""A page for marking, photo by photo, which app makes the better stickers: the live one or the test copy.
+"""A page for marking, photo by photo, which of two versions of the app makes the better stickers.
 
-    PYTHONPATH=. python scripts/diagnostics/compare_page.py --photos FOLDER
-    PYTHONPATH=. python scripts/diagnostics/compare_page.py --photos FOLDER --query "faces=yunet&mark=0.4&rank=both&inside=1"
+    PYTHONPATH=. python scripts/diagnostics/compare_page.py --photos FOLDER --other OTHER_SITE_FOLDER
+
+"live" is the app in site/. "test" is another copy of it in OTHER_SITE_FOLDER: a changed copy to try,
+or an older version (git worktree add ../old <commit>, then --other ../old/site, with its models/ and
+ort/ folders filled in). In December 2026 this compared the app with our own finder against a copy
+with D-FINE nano and YuNet; the copy won and became site/.
 
 Every photo in FOLDER is run through both apps in headless Chrome, each served from this
 computer only. The result is ONE file, runs/dfine_test/compare/index.html, with the photos
@@ -39,7 +43,7 @@ import serve_site  # noqa: E402
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 OUT = data.ROOT / "runs" / "dfine_test" / "compare"
-APPS = {"live": (data.ROOT / "site", 8014), "test": (data.ROOT / "site_dfine", 8015)}
+APPS = {"live": (data.ROOT / "site", 8014)}  # "test" is added from --other
 
 
 def reports(app: str, photos: list[Path], query: str, wait: int) -> dict[str, dict]:
@@ -152,10 +156,12 @@ document.getElementById("save").onclick = () => {
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build the page for marking the live app against the test copy")
     parser.add_argument("--photos", type=Path, required=True, help="a folder of photos (jpg, jpeg, png, webp)")
-    parser.add_argument("--query", default="faces=yunet", help="the test copy's settings, as in its address")
+    parser.add_argument("--other", type=Path, required=True, help="the other copy of the app: a folder like site/, with its models/ and ort/")
+    parser.add_argument("--query", default="", help="settings for the other copy, as in its address, if it reads any")
     parser.add_argument("--wait", type=int, default=240, help="seconds to wait for one photo")
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args()
+    APPS["test"] = (args.other.resolve(), 8015)
     photos = sorted(p for p in args.photos.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"))
     if not photos:
         raise SystemExit(f"no photos in {args.photos}")

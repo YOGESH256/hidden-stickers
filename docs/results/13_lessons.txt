@@ -1,0 +1,10 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/dfine_lessons.py
+reading instances_val2017.json...
+reading instances_train2017.json...
+  train: 2000/9065
+  train: 4000/9065
+  train: 6000/9065
+  train: 8000/9065
+train: 9065 photos | 72628 COCO boxes (861 of them crowd blobs, which training skips) | 4792 faces on 2697 photos (short side: 3068 under 48 px, 1724 of 48 px or more)
+val: 500 photos | 3562 COCO boxes (35 of them crowd blobs, which training skips) | 234 faces on 143 photos (short side: 149 under 48 px, 85 of 48 px or more)
+written to data/dfine_faces: check.jpg (0.6 MB), instances_train.json (10.9 MB), instances_val.json (0.5 MB), instances_val80.json (0.5 MB), photos_train.txt (0.2 MB), photos_val.txt (0.0 MB)

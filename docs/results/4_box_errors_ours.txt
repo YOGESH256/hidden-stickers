@@ -1,0 +1,13 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/box_errors.py ours
+finder: ours (runs/finder_224_faces), as the app runs it: five looks at 224 px, pass mark 0.2
+999 sticker-size things; 731 of them boxed (overlap 0.5 or more) = 73%. Box overlap with the true box: middle 0.72; under 0.7: 43%; over 0.85: 17%
+  left    side: on average -0.014 of the thing's size (plus = box too big), spread 0.128; cuts into the thing by over 10% in 19% of boxes
+  top     side: on average -0.005 of the thing's size (plus = box too big), spread 0.118; cuts into the thing by over 10% in 14% of boxes
+  right   side: on average -0.023 of the thing's size (plus = box too big), spread 0.127; cuts into the thing by over 10% in 23% of boxes
+  bottom  side: on average -0.002 of the thing's size (plus = box too big), spread 0.123; cuts into the thing by over 10% in 15% of boxes
+  all sides together: spread 0.124, average -0.011; a box that cuts into the thing by over 10% on some side: 54%
+  size of the error whatever its direction: middle 0.053, 90 in 100 under 0.210, 99 in 100 under 0.416
+  view = box grown by 8%: on average 5.2% of the thing is outside the view; over a tenth of the thing outside in 19% of cases
+  view = box grown by 15%: on average 3.0% of the thing is outside the view; over a tenth of the thing outside in 11% of cases
+  view = box grown by 25%: on average 1.4% of the thing is outside the view; over a tenth of the thing outside in 5% of cases
+  view = box grown by 35%: on average 0.7% of the thing is outside the view; over a tenth of the thing outside in 2% of cases

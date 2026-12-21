@@ -1,0 +1,32 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/export_dfine.py
+
+2026-12-21 12:14:00.891 python[29692:26653482] 2026-12-21 12:14:00.890979 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Add node '/model/model/Add_13'
+2026-12-21 12:14:00.892 python[29692:26653482] 2026-12-21 12:14:00.892732 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Mul node '/model/model/Mul_35'
+2026-12-21 12:14:00.893 python[29692:26653482] 2026-12-21 12:14:00.893030 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Add node '/model/model/Add'
+2026-12-21 12:14:00.894 python[29692:26653482] 2026-12-21 12:14:00.894895 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Mul node '/model/model/Mul_16'
+2026-12-21 12:14:00.896 python[29692:26653482] 2026-12-21 12:14:00.896024 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Abs node '/model/model/decoder/Abs_1'
+2026-12-21 12:14:00.896 python[29692:26653482] 2026-12-21 12:14:00.896076 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Abs node '/model/model/decoder/Abs'
+2026-12-21 12:14:00.920 python[29692:26653482] 2026-12-21 12:14:00.920089 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Mul node '/model/model/Mul_35'
+2026-12-21 12:14:00.920 python[29692:26653482] 2026-12-21 12:14:00.920216 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Add node '/model/model/Add_13'
+2026-12-21 12:14:00.920 python[29692:26653482] 2026-12-21 12:14:00.920275 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Mul node '/model/model/Mul_16'
+2026-12-21 12:14:00.920 python[29692:26653482] 2026-12-21 12:14:00.920326 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Add node '/model/model/Add'
+2026-12-21 12:14:00.920 python[29692:26653482] 2026-12-21 12:14:00.920378 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Abs node '/model/model/decoder/Abs_1'
+2026-12-21 12:14:00.920 python[29692:26653482] 2026-12-21 12:14:00.920422 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Abs node '/model/model/decoder/Abs'
+2026-12-21 12:14:00.924 python[29692:26653482] 2026-12-21 12:14:00.924978 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Mul node '/model/model/Mul_35'
+2026-12-21 12:14:00.925 python[29692:26653482] 2026-12-21 12:14:00.925038 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Add node '/model/model/Add_13'
+2026-12-21 12:14:00.925 python[29692:26653482] 2026-12-21 12:14:00.925092 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Mul node '/model/model/Mul_16'
+2026-12-21 12:14:00.925 python[29692:26653482] 2026-12-21 12:14:00.925140 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Add node '/model/model/Add'
+2026-12-21 12:14:00.925 python[29692:26653482] 2026-12-21 12:14:00.925188 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Abs node '/model/model/decoder/Abs_1'
+2026-12-21 12:14:00.925 python[29692:26653482] 2026-12-21 12:14:00.925230 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Abs node '/model/model/decoder/Abs'
+ustc-community/dfine-nano-coco: 3.77 million numbers | torch 2.15.0, onnx 1.23.2, onnxruntime 1.32.0
+export: done, 23 warnings
+  warning: DeprecationWarning: The feature will be removed. Please remove usage of this function
+  warning: DeprecationWarning: You are using the legacy TorchScript-based ONNX export. Starting in PyTorch 2.9, the new torch.export-based ONNX exporter has become the default. Lear
+  warning: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be t
+  warning: TracerWarning: Converting a tensor to a Python number might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be tr
+  warning: TracerWarning: Using len to get tensor shape might cause the trace to be incorrect. Recommended usage would be tensor.shape[0]. Passing a tensor of different shape m
+  warning: UserWarning: Constant folding - Only steps=1 can be constant folded for opset >= 10 onnx::Slice op. Constant folding not applied. (Triggered internally at /Users/r
+  dfine_n_640_32.onnx: 15.5 MB, 2572 steps, kinds of step: Abs, Add, And, Cast, Clip, Concat, Constant, ConstantOfShape, Conv, Cos, Div, Einsum, Equal, Erf, Expand, Gather, GatherElements, Greater, GridSample, Identity, LayerNormalization, Less, Log, MatMul, MaxPool, Mul, Neg, Not, Pad, Pow, Range, ReduceMax, ReduceMean, ReduceSum, Relu, Reshape, Resize, ScatterND, Shape, Sigmoid, Sin, Slice, Softmax, Split, Squeeze, Sub, Tile, TopK, Transpose, Unsqueeze, Where
+  dfine_n_640.onnx: 8.2 MB (16-bit numbers; 32-bit in and out)
+  dfine_n_640_32.onnx against PyTorch on 20 exam photos, guesses above 0.3: PyTorch 294, this file 294, paired 294; largest difference in sureness 0.00013 (middle 0.00000), in a box number 0.00000; 47 ms a photo here on 4 processor threads
+  dfine_n_640.onnx against PyTorch on 20 exam photos, guesses above 0.3: PyTorch 294, this file 294, paired 294; largest difference in sureness 0.21211 (middle 0.00132), in a box number 0.07539; 52 ms a photo here on 4 processor threads

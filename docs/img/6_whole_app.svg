@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="324" viewBox="0 0 820 324" role="img" aria-label="The whole app, as the browser runs it">
+<rect width="820" height="324" fill="#ffffff"/>
+<text x="14.0" y="26.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600" font-family="system-ui, -apple-system, Segoe UI, sans-serif">The whole app, as the browser runs it</text>
+<text x="14.0" y="45.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">After the judge, with repeats removed. 999 things in the 500 exam photos. D-FINE nano with the settings the app now uses.</text>
+<rect x="14" y="58" width="11" height="11" rx="2" fill="#257de0"/>
+<text x="30.0" y="68.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">our own finder</text>
+<rect x="143.0" y="58" width="11" height="11" rx="2" fill="#f47230"/>
+<text x="159.0" y="68.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">D-FINE nano</text>
+<line x1="291.2" y1="82" x2="291.2" y2="254" stroke="#c2c2c2" stroke-width="1"/>
+<text x="291.2" y="270.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">0%</text>
+<line x1="407.4" y1="82" x2="407.4" y2="254" stroke="#e7e7e7" stroke-width="1"/>
+<text x="407.4" y="270.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">25%</text>
+<line x1="523.6" y1="82" x2="523.6" y2="254" stroke="#e7e7e7" stroke-width="1"/>
+<text x="523.6" y="270.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">50%</text>
+<line x1="639.8" y1="82" x2="639.8" y2="254" stroke="#e7e7e7" stroke-width="1"/>
+<text x="639.8" y="270.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">75%</text>
+<line x1="756.0" y1="82" x2="756.0" y2="254" stroke="#e7e7e7" stroke-width="1"/>
+<text x="756.0" y="270.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">100%</text>
+<text x="281.2" y="109.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Things with a good sticker on the sheet</text>
+<path d="M291.2,91.0 h289.3 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-289.3 z" fill="#257de0"/>
+<text x="590.5" y="101.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">63.1%</text>
+<path d="M291.2,106.0 h365.1 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-365.1 z" fill="#f47230"/>
+<text x="666.3" y="116.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">79.4%</text>
+<text x="281.2" y="151.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Junk among the stickers on the sheet</text>
+<path d="M291.2,133.0 h231.7 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-231.7 z" fill="#257de0"/>
+<text x="532.9" y="143.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">50.7%</text>
+<path d="M291.2,148.0 h104.3 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-104.3 z" fill="#f47230"/>
+<text x="405.5" y="158.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">23.3%</text>
+<text x="281.2" y="193.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Things with a good sticker in the gold row</text>
+<path d="M291.2,175.0 h170.3 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-170.3 z" fill="#257de0"/>
+<text x="471.5" y="185.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">37.5%</text>
+<path d="M291.2,190.0 h214.5 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-214.5 z" fill="#f47230"/>
+<text x="515.7" y="200.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">47%</text>
+<text x="281.2" y="235.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Junk in the gold row</text>
+<path d="M291.2,217.0 h135.9 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-135.9 z" fill="#257de0"/>
+<text x="437.1" y="227.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">30.1%</text>
+<path d="M291.2,232.0 h64.8 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-64.8 z" fill="#f47230"/>
+<text x="366.0" y="242.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">14.8%</text>
+<text x="14.0" y="294.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">'Our own finder' here includes the size-filter fix, which the app before December did not have (about 3 points lower without it).</text>
+<text x="14.0" y="310.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">The old app's junk is overstated: its 'other thing' stickers have no true outline to be marked against.</text>
+</svg>

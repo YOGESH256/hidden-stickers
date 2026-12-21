@@ -36,7 +36,7 @@
       </button>
       <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
 
-      <p class="note">The first photo downloads the models once, about 55 MB.</p>
+      <p class="note">The first photo downloads the models once, about 56 MB.</p>
     </section>
 
     <section>
@@ -55,12 +55,13 @@
   </div>
 
   <div class="how">
-    <div><em>STEP 1</em><b>Find</b>Our finder looks five times and boxes things and faces.</div>
+    <div><em>STEP 1</em><b>Find</b>One look boxes the things in the photo, a second small one the faces.</div>
     <div><em>STEP 2</em><b>Cut out</b>Our cut-out model keeps only the thing in each box.</div>
     <div><em>STEP 3</em><b>Judge</b>Our judge scores every sticker. The best few are the gold row.</div>
     <div><em>STEP 4</em><b>Finish</b>White edge, 512 pixels, under 100 KB.</div>
   </div>
-  <footer>All three models were trained from scratch on one laptop. They are small, so they miss things.</footer>
+  <footer>The cut-out model and the judge were trained from scratch on one laptop. The finders are ready-made:
+    D-FINE nano for things and YuNet for faces. <a href="licences.txt">Licences</a>.</footer>
 </main>
 <script src="ort/ort.wasm.min.js"></script>
 <script src="app.js"></script>

@@ -3,11 +3,45 @@
 Learning project: one photo in, several chat stickers out. The plan is in
 `docs/Hidden Stickers project brief.pdf`. Built and trained on a Mac M1.
 
-Live browser version, our own models only: https://hidden-stickers.pages.dev
+Live, in the browser, nothing uploaded: https://hidden-stickers.pages.dev
 
-## Where the project stands (19 December 2026)
+**New here? Read [`docs/JOURNEY.md`](docs/JOURNEY.md) first.** It tells, with
+charts, what was tried on the finder, what failed, what the app does now and
+what is being worked on.
 
-The chain that runs today (`pipeline/run.py`, and the page in `web/`):
+## Where the project stands (21 December 2026)
+
+The app in the browser (`site/`):
+
+| Step | What does it | Made by |
+|---|---|---|
+| Find the things in the photo | D-FINE nano, one look at 640 pixels (`finder/ready.py`) | ready-made, Apache 2.0 |
+| Find the faces | YuNet | ready-made, MIT |
+| Cut each thing out | box-aware U-Net (`cutout/train_boxed.py`) | trained here, from scratch |
+| Judge: score each sticker, best first | small judge (`judge/distil.py`) | trained here, from scratch |
+| White edge, 512 x 512, WebP under 100 KB | `sticker/make.py`, `site/app.js` | plain code |
+
+Until 21 December the finder was our own too (`finder/own.py`). It found
+about half of the things in photos it had not seen, six attempts to teach it
+better changed little, and a ready-made finder of half its size found far
+more on our own exam:
+
+| On 500 photos no model here was taught on | Our own finder | D-FINE nano |
+|---|---|---|
+| Things found, with the 5 surest boxes a photo | 52% | 74% |
+| Real things that become a good sticker (whole chain) | 61% | 84% |
+| Stickers that match no real thing | 44% | 23% |
+| Time per photo in the browser, M1 laptop | 1.2 s | 0.6 s |
+
+![How many things each finder finds](docs/img/1_finders_compared.svg)
+
+Being worked on: teaching D-FINE nano a new kind of thing ourselves, starting
+with "face" so that YuNet is no longer needed, then the "other things" our
+own finder used to box (`docs/JOURNEY.md`, section 12).
+
+## The state before: everything our own (19 December 2026)
+
+The chain as it ran with Florence-2 on the Mac (`pipeline/run.py`, and the page in `web/`):
 
 | Step | What does it | Made by |
 |---|---|---|
@@ -224,7 +258,11 @@ Runs only on this computer; photos are not sent anywhere. The page itself is
 `web/page.html`: the photo with the finder's boxes on the left, the stickers
 on the right, each numbered to match its box.
 
-## Milestone 7: our own finder (in progress)
+## Milestone 7: our own finder (in the app until 21 December 2026)
+
+The app no longer uses this finder (Milestone 9), and the code stays: the
+record of what it could and could not learn is in `docs/JOURNEY.md`, and its
+face lessons are being reused.
 
 ```sh
 uv run python -m finder.train_own --prepare                            # shrink the COCO photos, once
@@ -255,15 +293,15 @@ right boxes per photo, a quarter fewer wrong ones.
 
 ## Milestone 8: the browser version (`site/`)
 
-Everything runs in the visitor's browser with our own three models: no
-Florence-2, no server, and photos never leave the device. `site/app.js` is the
-same chain as `pipeline/run.py`, written in JavaScript; the models are run by
-ONNX Runtime Web.
+Everything runs in the visitor's browser: no server, and photos never leave
+the device. Two ready-made finders (Milestone 9) and our own cut-out model
+and judge. `site/app.js` is the same chain as `pipeline/run.py --ready-finder`,
+written in JavaScript; the models are run by ONNX Runtime Web.
 
 ```sh
 uv sync --extra web
 uv run python -m judge.distil train      # the small judge (Milestone 4), if not trained yet
-uv run python scripts/export_web.py      # writes site/models/: finder.onnx, cutter.onnx, judge.onnx, kinds.json
+uv run python scripts/export_web.py      # writes site/models/: dfine.onnx, yunet.onnx, cutter.onnx, judge.onnx, kinds.json
 
 # the browser runtime (MIT licence), three files into site/ort/
 npm pack onnxruntime-web@1.31.1 && tar -xzf onnxruntime-web-1.31.1.tgz
@@ -273,10 +311,11 @@ uv run python scripts/serve_site.py      # try it at http://localhost:8010
 npx wrangler pages deploy site --project-name hidden-stickers   # Cloudflare Pages
 ```
 
-A visitor's first photo downloads about 55 MB once: finder 15.4, cut-out
-model 15.7, judge 9.4 (all stored in 16 bits, checked to give the same
-answers as 32 bits) and the runtime 14.8. Measured in Chrome on the M1: 2 to
-6 seconds per photo.
+A visitor's first photo downloads about 56 MB once: D-FINE nano 15.5 (in 32
+bits: in 16 its answers shift a little), YuNet 0.2, cut-out model 15.7 and
+judge 9.4 (both in 16 bits, checked to give the same answers as 32) and the
+runtime 14.9. Measured in headless Chrome on the M1: about half a second per
+photo once the models are loaded.
 
 **Head stickers.** Our cut-out model is good at whole people and poor at a
 face on its own, which it was never taught; and a small face box used to be
@@ -284,14 +323,54 @@ thrown out as too small to cut. So a face is not cut out afresh: the cut-out
 of the person it belongs to is trimmed to the head, and the face box only says
 where that is (`head` in `pipeline/run.py` and `site/app.js`).
 
-**The gold row.** The page finds generously: the finder looks at the whole
-photo and at four zoomed-in pieces of it, and speaks up when less sure. That
-finds more real things and far more junk. The small judge scores every
-sticker; the best three scoring 0.5 or more, and any others scoring 0.7 or
-more, are shown as the gold row. Everything else waits, best first, behind a
-"show more" button, so nothing is thrown away. On 53 hand-labelled photos
-this rule shows 79 stickers, 75% of them good (all stickers: 35% good), and
-every photo that has a good sticker has one in the judge's top three.
+**The gold row.** The small judge scores every sticker; the best three
+scoring 0.5 or more, and any others scoring 0.7 or more, are shown as the
+gold row. Everything else waits, best first, behind a "show more" button, so
+nothing is thrown away. (Measured with our own finder's generous finding, on
+53 hand-labelled photos: 79 stickers shown, 75% of them good, against 35% of
+all stickers; every photo with a good sticker had one in the judge's top
+three.) Of two stickers showing the same thing, the one with the higher
+judge score times finder's sureness stays.
 
 `site/_headers` lets the browser use several processor cores. Safari cannot
 write WebP from a page, so there the stickers are saved as PNG.
+
+## Milestone 9: ready-made finders (`finder/ready.py`)
+
+```sh
+curl -L -o data/downloads/yunet/face_detection_yunet_2023mar.onnx \
+  https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx   # YuNet, once (0.23 MB)
+uv run python -m finder.ready party.jpg                    # draw what the two finders see (D-FINE nano is fetched on first use, 15 MB)
+uv run python -m pipeline.run party.jpg --ready-finder     # the whole chain on the Mac with them
+uv run python scripts/export_web.py finder                 # write them for the browser: site/models/dfine.onnx, yunet.onnx
+```
+
+D-FINE nano (`ustc-community/dfine-nano-coco`, 3.8 million numbers) boxes
+COCO's 80 kinds of thing in one look at the photo squeezed to 640 x 640.
+YuNet boxes faces, which D-FINE nano does not know and a head sticker needs.
+Neither is trained here. Three settings sit at the top of `finder/ready.py`
+and `site/app.js` and must stay in step: D-FINE nano's pass mark (0.4), the
+rule that drops a box lying mostly inside a surer box of the same kind, and
+YuNet's pass mark (0.7).
+
+How it was chosen and checked (exam, browser, faces, settings, the owner's own
+photos) is in `docs/JOURNEY.md`; the scripts are in `scripts/diagnostics/`
+and what they printed is in `docs/results/`.
+
+**Teaching it a new kind (in progress).** The plan is to teach D-FINE nano an
+81st kind, "face", with its makers' own training code, then the "other
+things" our own finder used to box. `scripts/diagnostics/dfine_lessons.py`
+builds the lesson files, `dfine_official_widen.py` gives the official weights
+room for one more kind without losing the 80 trained ones, and
+`colab/dfine_faces_gate.ipynb` checks that and measures the cost before any
+real training.
+
+## What the app ships that is not ours
+
+| | From | Licence |
+|---|---|---|
+| D-FINE nano | https://github.com/Peterande/D-FINE | Apache 2.0 |
+| YuNet | https://github.com/opencv/opencv_zoo | MIT |
+| ONNX Runtime Web | https://github.com/microsoft/onnxruntime | MIT |
+
+Their licence texts go out with the app in `site/licences.txt`.

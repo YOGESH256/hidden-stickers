@@ -1,0 +1,16 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/box_errors.py dfine
+
+scripts/diagnostics/box_errors.py:33: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /Users/runner/work/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:214.)
+  x = torch.from_numpy(np.asarray(photo.resize((640, 640), Image.Resampling.BILINEAR))).to(models.dev).permute(2, 0, 1)[None].float() / 255
+finder: D-FINE nano as downloaded, one look at 640 px, pass mark 0.3
+999 sticker-size things; 933 of them boxed (overlap 0.5 or more) = 93%. Box overlap with the true box: middle 0.93; under 0.7: 7%; over 0.85: 79%
+  left    side: on average +0.005 of the thing's size (plus = box too big), spread 0.061; cuts into the thing by over 10% in 2% of boxes
+  top     side: on average -0.000 of the thing's size (plus = box too big), spread 0.064; cuts into the thing by over 10% in 3% of boxes
+  right   side: on average -0.001 of the thing's size (plus = box too big), spread 0.078; cuts into the thing by over 10% in 4% of boxes
+  bottom  side: on average +0.007 of the thing's size (plus = box too big), spread 0.072; cuts into the thing by over 10% in 3% of boxes
+  all sides together: spread 0.069, average +0.003; a box that cuts into the thing by over 10% on some side: 11%
+  size of the error whatever its direction: middle 0.011, 90 in 100 under 0.069, 99 in 100 under 0.328
+  view = box grown by 8%: on average 0.6% of the thing is outside the view; over a tenth of the thing outside in 2% of cases
+  view = box grown by 15%: on average 0.3% of the thing is outside the view; over a tenth of the thing outside in 1% of cases
+  view = box grown by 25%: on average 0.2% of the thing is outside the view; over a tenth of the thing outside in 1% of cases
+  view = box grown by 35%: on average 0.1% of the thing is outside the view; over a tenth of the thing outside in 0% of cases

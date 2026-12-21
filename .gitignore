@@ -25,7 +25,3 @@ site/ort/
 
 # The bundle uploaded to Colab (code, lists and a trained finder; rebuilt when needed)
 colab/*.zip
-
-# The test copy of the app: its model and runtime files (put in place by scripts/diagnostics/dfine_app.py)
-site_dfine/models/
-site_dfine/ort/

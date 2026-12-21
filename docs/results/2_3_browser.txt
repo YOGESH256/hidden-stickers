@@ -1,0 +1,69 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/dfine_browser/check.py
+browser: Google Chrome 159.0.8154.112, headless | test page http://127.0.0.1:8011/ | 20 test photos
+
+TIME PER PHOTO IN THE BROWSER (WASM, 4 threads, cross-origin isolated: True, 8 cores seen)
+  D-FINE nano, dfine_n_640.onnx (8.2 MB): starts in 807 ms, first run 269 ms
+      the model alone, one look at 640 px:       middle 105 ms, average 114 ms, fastest 81, slowest 171
+      shrink the photo on a canvas + the model:  middle 115 ms, average 123 ms, fastest 93, slowest 207
+  D-FINE nano, dfine_n_640_32.onnx (15.5 MB): starts in 182 ms, first run 92 ms
+      the model alone, one look at 640 px:       middle 92 ms, average 104 ms, fastest 72, slowest 229
+      shrink the photo on a canvas + the model:  middle 101 ms, average 122 ms, fastest 78, slowest 295
+  OUR FINDER in the app as it is today (4 threads), five looks at 224 px, shrinking included:
+      finding, per photo:                        middle 608 ms, average 640 ms, fastest 571, slowest 792
+      for scale, the app's whole run per photo:  middle 1342 ms, average 1340 ms, fastest 587, slowest 2650
+      steps of the app, average ms per photo: cut 212, find 640, finish 74, judge 276, load 0, save 84
+
+SAME ANSWERS AS PYTORCH? (guesses above 0.3; a guess pairs with the browser's when they overlap by half or more)
+
+  dfine_n_640.onnx, given the very same pixels as PyTorch:
+      PyTorch 368 guesses, browser 370; paired with one of the same kind: 368; photos where both give the same number of guesses: 16 of 20
+      difference in sureness: middle 0.0011, 95 in 100 under 0.0050, largest 0.0602 | in a box side, as a share of the photo: middle 0.0003, 95 in 100 under 0.0009, largest 0.0042
+        000000015338.jpg: PyTorch 7, browser 7, paired 7, largest sureness difference 0.0104, box side 0.0004
+        000000024610.jpg: PyTorch 78, browser 79, paired 78, largest sureness difference 0.0053, box side 0.0010
+        000000048924.jpg: PyTorch 2, browser 2, paired 2, largest sureness difference 0.0010, box side 0.0004
+        000000108440.jpg: PyTorch 2, browser 2, paired 2, largest sureness difference 0.0004, box side 0.0002
+        000000161875.jpg: PyTorch 3, browser 3, paired 3, largest sureness difference 0.0030, box side 0.0003
+        000000177489.jpg: PyTorch 40, browser 40, paired 40, largest sureness difference 0.0126, box side 0.0010
+        000000291619.jpg: PyTorch 3, browser 3, paired 3, largest sureness difference 0.0021, box side 0.0004
+        000000292488.jpg: PyTorch 3, browser 4, paired 3, largest sureness difference 0.0047, box side 0.0005
+        000000324258.jpg: PyTorch 37, browser 36, paired 37, largest sureness difference 0.0406, box side 0.0042
+        000000334309.jpg: PyTorch 18, browser 18, paired 18, largest sureness difference 0.0602, box side 0.0012
+        000000357567.jpg: PyTorch 4, browser 4, paired 4, largest sureness difference 0.0047, box side 0.0006
+        000000365095.jpg: PyTorch 3, browser 3, paired 3, largest sureness difference 0.0039, box side 0.0006
+        000000368900.jpg: PyTorch 27, browser 27, paired 27, largest sureness difference 0.0079, box side 0.0015
+        000000376307.jpg: PyTorch 53, browser 53, paired 53, largest sureness difference 0.0239, box side 0.0017
+        000000433774.jpg: PyTorch 13, browser 13, paired 13, largest sureness difference 0.0026, box side 0.0005
+        000000468501.jpg: PyTorch 29, browser 29, paired 29, largest sureness difference 0.0068, box side 0.0013
+        000000479732.jpg: PyTorch 15, browser 15, paired 15, largest sureness difference 0.0061, box side 0.0016
+        000000525322.jpg: PyTorch 2, browser 2, paired 2, largest sureness difference 0.0040, box side 0.0005
+        000000540502.jpg: PyTorch 27, browser 28, paired 27, largest sureness difference 0.0081, box side 0.0008
+        000000562243.jpg: PyTorch 2, browser 2, paired 2, largest sureness difference 0.0003, box side 0.0003
+  dfine_n_640.onnx, photo shrunk by the browser itself:
+      PyTorch 368 guesses, browser 379; paired with one of the same kind: 368; photos where both give the same number of guesses: 15 of 20
+      difference in sureness: middle 0.0021, 95 in 100 under 0.0244, largest 0.2034 | in a box side, as a share of the photo: middle 0.0004, 95 in 100 under 0.0023, largest 0.0306
+  dfine_n_640_32.onnx, given the very same pixels as PyTorch:
+      PyTorch 368 guesses, browser 368; paired with one of the same kind: 368; photos where both give the same number of guesses: 20 of 20
+      difference in sureness: middle 0.0000, 95 in 100 under 0.0000, largest 0.0000 | in a box side, as a share of the photo: middle 0.0000, 95 in 100 under 0.0000, largest 0.0000
+        000000015338.jpg: PyTorch 7, browser 7, paired 7, largest sureness difference 0.0000, box side 0.0000
+        000000024610.jpg: PyTorch 78, browser 78, paired 78, largest sureness difference 0.0000, box side 0.0000
+        000000048924.jpg: PyTorch 2, browser 2, paired 2, largest sureness difference 0.0000, box side 0.0000
+        000000108440.jpg: PyTorch 2, browser 2, paired 2, largest sureness difference 0.0000, box side 0.0000
+        000000161875.jpg: PyTorch 3, browser 3, paired 3, largest sureness difference 0.0000, box side 0.0000
+        000000177489.jpg: PyTorch 40, browser 40, paired 40, largest sureness difference 0.0000, box side 0.0000
+        000000291619.jpg: PyTorch 3, browser 3, paired 3, largest sureness difference 0.0000, box side 0.0000
+        000000292488.jpg: PyTorch 3, browser 3, paired 3, largest sureness difference 0.0000, box side 0.0000
+        000000324258.jpg: PyTorch 37, browser 37, paired 37, largest sureness difference 0.0000, box side 0.0000
+        000000334309.jpg: PyTorch 18, browser 18, paired 18, largest sureness difference 0.0000, box side 0.0000
+        000000357567.jpg: PyTorch 4, browser 4, paired 4, largest sureness difference 0.0000, box side 0.0000
+        000000365095.jpg: PyTorch 3, browser 3, paired 3, largest sureness difference 0.0000, box side 0.0000
+        000000368900.jpg: PyTorch 27, browser 27, paired 27, largest sureness difference 0.0000, box side 0.0000
+        000000376307.jpg: PyTorch 53, browser 53, paired 53, largest sureness difference 0.0000, box side 0.0000
+        000000433774.jpg: PyTorch 13, browser 13, paired 13, largest sureness difference 0.0000, box side 0.0000
+        000000468501.jpg: PyTorch 29, browser 29, paired 29, largest sureness difference 0.0000, box side 0.0000
+        000000479732.jpg: PyTorch 15, browser 15, paired 15, largest sureness difference 0.0000, box side 0.0000
+        000000525322.jpg: PyTorch 2, browser 2, paired 2, largest sureness difference 0.0000, box side 0.0000
+        000000540502.jpg: PyTorch 27, browser 27, paired 27, largest sureness difference 0.0000, box side 0.0000
+        000000562243.jpg: PyTorch 2, browser 2, paired 2, largest sureness difference 0.0000, box side 0.0000
+  dfine_n_640_32.onnx, photo shrunk by the browser itself:
+      PyTorch 368 guesses, browser 380; paired with one of the same kind: 368; photos where both give the same number of guesses: 14 of 20
+      difference in sureness: middle 0.0004, 95 in 100 under 0.0244, largest 0.1962 | in a box side, as a share of the photo: middle 0.0000, 95 in 100 under 0.0021, largest 0.0334

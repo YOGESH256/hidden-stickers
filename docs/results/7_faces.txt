@@ -1,0 +1,13 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/faces.py
+500 exam photos, 242 with a sticker-size person; 100 picked (numpy.random.default_rng(0)).
+Florence-2 drew 45 faces on them, 20 of them 48 px or wider (big enough for a head sticker); photos with a face: 18
+
+                                                                 faces found   of the 48 px+ faces  all boxes  boxes 41 px+  of those on a Florence face  ms a photo
+(a) YuNet, pass mark 0.9                      24 of 45 (24 by overlap alone)              14 of 20         49            29                     17 (59%)          12
+(a) YuNet, pass mark 0.7                      42 of 45 (41 by overlap alone)              19 of 20        333            46                     21 (46%)          13
+(a) YuNet, pass mark 0.5                      42 of 45 (41 by overlap alone)              19 of 20        588            49                     21 (43%)          16
+(b) our finder, ONE look, pass mark 0.3       19 of 45 (10 by overlap alone)              14 of 20         25            25                     18 (72%)          28
+(b) our finder, ONE look, pass mark 0.2       25 of 45 (15 by overlap alone)              18 of 20         46            45                     25 (56%)          27
+    our finder as the app today (5 looks, 0.2)33 of 45 (23 by overlap alone)              18 of 20         92            74                     41 (55%)         116
+(only a face box about 48 px or wider can become a head sticker, so 'boxes 41 px+' are the ones the app would use.)
+(ms a photo is on this Mac in Python: YuNet on one processor core set, our finder on the graphics chip. Browser times are measured apart.)

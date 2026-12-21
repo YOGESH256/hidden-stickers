@@ -1,0 +1,11 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/compare_page.py --photos data/own_photos --query "faces=yunet&mark=0.4&rank=both&inside=1"
+4 photos; the test copy is run with: faces=yunet&mark=0.4&rank=both&inside=1
+  live  bike.jpg: 4 gold, 13 in all, 3.7 s
+  live  cat.jpg: 3 gold, 5 in all, 2.3 s
+  live  couple.jpg: 4 gold, 4 in all, 2.1 s
+  live  group.jpg: 14 gold, 15 in all, 4.5 s
+  test  bike.jpg: 4 gold, 6 in all, 2.1 s
+  test  cat.jpg: 1 gold, 1 in all, 1.4 s
+  test  couple.jpg: 3 gold, 3 in all, 1.8 s
+  test  group.jpg: 9 gold, 11 in all, 3.3 s
+page: runs/dfine_test/compare/index.html  (2.2 MB)

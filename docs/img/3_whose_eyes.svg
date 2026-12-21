@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="266" viewBox="0 0 820 266" role="img" aria-label="Whose eyes know where things are?">
+<rect width="820" height="266" fill="#ffffff"/>
+<text x="14.0" y="26.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Whose eyes know where things are?</text>
+<text x="14.0" y="45.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Each model's eyes are frozen and the same small answer layer is trained on top. Found with the 5 surest boxes, 500 exam photos.</text>
+<rect x="14" y="58" width="11" height="11" rx="2" fill="#257de0"/>
+<text x="30.0" y="68.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">our own finder</text>
+<rect x="143.0" y="58" width="11" height="11" rx="2" fill="#b4b4b4"/>
+<text x="159.0" y="68.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">DINOv2 small</text>
+<rect x="259.0" y="58" width="11" height="11" rx="2" fill="#00b894"/>
+<text x="275.0" y="68.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Florence-2</text>
+<line x1="304.4" y1="82" x2="304.4" y2="214" stroke="#c2c2c2" stroke-width="1"/>
+<text x="304.4" y="230.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">0%</text>
+<line x1="417.3" y1="82" x2="417.3" y2="214" stroke="#e7e7e7" stroke-width="1"/>
+<text x="417.3" y="230.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">25%</text>
+<line x1="530.2" y1="82" x2="530.2" y2="214" stroke="#e7e7e7" stroke-width="1"/>
+<text x="530.2" y="230.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">50%</text>
+<line x1="643.1" y1="82" x2="643.1" y2="214" stroke="#e7e7e7" stroke-width="1"/>
+<text x="643.1" y="230.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">75%</text>
+<line x1="756.0" y1="82" x2="756.0" y2="214" stroke="#e7e7e7" stroke-width="1"/>
+<text x="756.0" y="230.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">100%</text>
+<text x="294.4" y="104.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Our finder's deepest layer (14 x 14 squares)</text>
+<path d="M304.4,91.0 h163.1 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-163.1 z" fill="#257de0"/>
+<text x="477.5" y="104.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">37%</text>
+<text x="294.4" y="136.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Our finder, one layer up (28 x 28 squares)</text>
+<path d="M304.4,123.0 h217.3 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-217.3 z" fill="#257de0"/>
+<text x="531.7" y="136.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">49%</text>
+<text x="294.4" y="168.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">DINOv2 small (14 x 14)</text>
+<path d="M304.4,155.0 h176.6 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-176.6 z" fill="#b4b4b4"/>
+<text x="491.0" y="168.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">40%</text>
+<text x="294.4" y="200.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Florence-2 (14 x 14)</text>
+<path d="M304.4,187.0 h244.4 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-244.4 z" fill="#00b894"/>
+<text x="558.8" y="200.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">55%</text>
+<line x1="516.7" y1="82" x2="516.7" y2="214" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="521.7" y="78.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">DINOv2 had to reach 47% to be worth copying</text>
+<text x="14.0" y="254.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Florence-2's eyes hold much more of the 'where'. Yet copying them into our finder (Colab run 2) found nothing more: the eyes were not what held it back.</text>
+</svg>

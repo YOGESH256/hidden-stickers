@@ -1,0 +1,29 @@
+$ PYTHONPATH=. .venv/bin/python -m finder.exam_own --model runs/finder_224_faces/best.pt --real --seen
+finder/exam_own.py:82: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /Users/runner/work/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:214.)
+  x = data.to_model_input(torch.from_numpy(np.ascontiguousarray(photos[start : start + 32])).to(dev))
+500 exam photos, 1838 true things | the finder sees 224 px
+(plus 0.2 face and other-thing boxes per photo, which this exam cannot mark)
+our finder: found 45% of things, 62% of its boxes right, 3.0 boxes per photo
+    small, 1 to 5% of the photo    found 28% of 776
+    medium, 5 to 20%               found 54% of 633
+    large, over 20%                found 64% of 429
+its 5 surest boxes a photo (the fair way to compare two finders): found 52% of things, 43% of its boxes right, 5.0 boxes per photo
+    small, 1 to 5% of the photo    found 35% of 776
+    medium, 5 to 20%               found 58% of 633
+    large, over 20%                found 72% of 429
+on 500 photos it was TRAINED on, its 5 surest boxes a photo: found 59% of things, 53% of its boxes right, 5.0 boxes per photo
+    small, 1 to 5% of the photo    found 43% of 989
+    medium, 5 to 20%               found 64% of 636
+    large, over 20%                found 87% of 423
+full photos, one look (21 ms a photo): found 46% of things, 61% of its boxes right, 3.1 boxes per photo
+    small, 1 to 5% of the photo    found 30% of 776
+    medium, 5 to 20%               found 54% of 633
+    large, over 20%                found 64% of 429
+full photos, with zoomed-in pieces (83 ms a photo): found 53% of things, 40% of its boxes right, 4.9 boxes per photo
+    small, 1 to 5% of the photo    found 42% of 776
+    medium, 5 to 20%               found 59% of 633
+    large, over 20%                found 66% of 429
+full photos, generous, as the app (93 ms a photo): found 64% of things, 26% of its boxes right, 9.2 boxes per photo
+    small, 1 to 5% of the photo    found 53% of 776
+    medium, 5 to 20%               found 70% of 633
+    large, over 20%                found 75% of 429

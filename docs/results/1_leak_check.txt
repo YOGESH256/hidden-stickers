@@ -1,0 +1,24 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/leak_check.py
+exam photos (finder.train_own.listing): 500
+exam photos (cutter's list, data/cache/boxed_exam_list.json): 500 | the same set: True
+all exam files exist in data/coco/val2017: True
+
+FINDER, lists it learned from:
+  val2017 photos used to train (listing()['train'], minus the 213 held back)        4065 photos | shared with the exam: 0
+  the 213 held back to pick the best pass                                            213 photos | shared with the exam: 0
+  extra train2017 photos (data/coco/more_list.json)                                 5000 photos | shared with the exam: 0
+  Florence-2 box lessons, first set (data/coco/teacher_train.json)                  4278 photos | shared with the exam: 0
+  Florence-2 box lessons, extra set (data/coco/teacher_more.json)                   5000 photos | shared with the exam: 0
+  ALL of COCO train2017 (the Colab runs drew their 20,000 more from here)         118287 photos | shared with the exam: 0
+  exam photos that are in COCO val2017's own list: 500 of 500
+
+CUTTER, lists it learned from:
+  COCO things used to train the box-aware cutter (boxed_train_list.json)            4169 photos | shared with the exam: 0
+
+JUDGE (does not affect any finder or chain number; listed for completeness):
+  stickers scored by the teacher (data/judge/distil)                                 812 photos | shared with the exam: 405
+  stickers measured against outlines (data/judge/measured)                           459 photos | shared with the exam: 459
+  hand-labelled stickers, first round (data/judge/items.csv)                         276 photos | shared with the exam: 56
+
+Same picture under another name? (md5 of every file's bytes)
+  exam files identical to a finder training file: 0 (val2017 part), 0 (extra train2017 part, 5000 files checked)

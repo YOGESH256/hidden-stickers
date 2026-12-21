@@ -1,0 +1,45 @@
+=== mark=0.3&rank=judge&inside=0
+  cat     13 boxes | gold 2: chair 0.78, dining table 0.52 | more 0: 
+  bike    17 boxes | gold 8: face 0.93, person 0.92, person 0.90, person 0.88, face 0.86, person 0.83, person 0.75, motorcycle 0.71 | more 6: motorcycle 0.66, motorcycle 0.62, motorcycle 0.46, motorcycle 0.21, person 0.19, car 0.17
+  group   24 boxes | gold 12: face 1.00, person 0.99, person 0.99, face 0.99, face 0.98, person 0.98, person 0.95, person 0.95, person 0.94, person 0.91, person 0.86, face 0.75 | more 5: bed 0.47, person 0.47, person 0.37, person 0.25, person 0.06
+  couple   3 boxes | gold 3: person 0.92, person 0.86, face 0.56 | more 0: 
+=== mark=0.4&rank=judge&inside=0
+  cat      5 boxes | gold 1: chair 0.78 | more 0: 
+  bike     9 boxes | gold 5: face 0.89, person 0.88, face 0.86, person 0.83, person 0.75 | more 3: motorcycle 0.62, motorcycle 0.46, motorcycle 0.21
+  group   15 boxes | gold 9: face 1.00, person 0.99, face 0.99, face 0.98, person 0.98, person 0.95, face 0.95, person 0.91, face 0.75 | more 2: person 0.37, person 0.06
+  couple   3 boxes | gold 3: person 0.92, person 0.86, face 0.56 | more 0: 
+=== mark=0.5&rank=judge&inside=0
+  cat      3 boxes | gold 1: chair 0.78 | more 0: 
+  bike     7 boxes | gold 5: face 0.89, person 0.88, face 0.86, person 0.83, person 0.75 | more 2: motorcycle 0.62, motorcycle 0.17
+  group   13 boxes | gold 9: face 1.00, person 0.99, face 0.99, face 0.98, person 0.98, person 0.95, face 0.95, person 0.91, face 0.75 | more 1: person 0.37
+  couple   3 boxes | gold 3: person 0.92, person 0.86, face 0.56 | more 0: 
+=== mark=0.3&rank=both&inside=0
+  cat     13 boxes | gold 2: chair 0.78, dining table 0.52 | more 0: 
+  bike    17 boxes | gold 8: face 0.93, person 0.92, person 0.90, person 0.88, face 0.86, person 0.83, person 0.75, motorcycle 0.71 | more 6: motorcycle 0.66, motorcycle 0.62, motorcycle 0.46, motorcycle 0.21, person 0.19, car 0.17
+  group   24 boxes | gold 12: face 1.00, person 0.99, person 0.99, face 0.99, face 0.98, person 0.98, person 0.95, face 0.94, face 0.92, person 0.91, person 0.86, face 0.75 | more 5: bed 0.47, person 0.47, person 0.37, person 0.25, person 0.06
+  couple   3 boxes | gold 3: person 0.92, person 0.86, face 0.56 | more 0: 
+=== mark=0.4&rank=both&inside=0
+  cat      5 boxes | gold 1: chair 0.78 | more 0: 
+  bike     9 boxes | gold 5: face 0.89, person 0.88, face 0.86, person 0.83, person 0.75 | more 3: motorcycle 0.62, motorcycle 0.46, motorcycle 0.21
+  group   15 boxes | gold 9: face 1.00, person 0.99, face 0.99, face 0.98, person 0.98, face 0.95, face 0.93, person 0.91, face 0.75 | more 2: person 0.37, person 0.06
+  couple   3 boxes | gold 3: person 0.92, person 0.86, face 0.56 | more 0: 
+=== mark=0.5&rank=both&inside=0
+  cat      3 boxes | gold 1: chair 0.78 | more 0: 
+  bike     7 boxes | gold 5: face 0.89, person 0.88, face 0.86, person 0.83, person 0.75 | more 2: motorcycle 0.62, motorcycle 0.17
+  group   13 boxes | gold 9: face 1.00, person 0.99, face 0.99, face 0.98, person 0.98, face 0.95, face 0.93, person 0.91, face 0.75 | more 1: person 0.37
+  couple   3 boxes | gold 3: person 0.92, person 0.86, face 0.56 | more 0: 
+=== mark=0.3&rank=both&inside=1
+  cat      9 boxes | gold 2: chair 0.78, dining table 0.52 | more 0: 
+  bike     9 boxes | gold 4: face 0.89, person 0.88, face 0.86, person 0.83 | more 4: motorcycle 0.62, person 0.19, motorcycle 0.17, car 0.17
+  group   14 boxes | gold 9: face 1.00, person 0.99, face 0.99, person 0.98, face 0.97, face 0.95, person 0.91, face 0.88, face 0.75 | more 4: bed 0.47, person 0.47, person 0.37, person 0.06
+  couple   3 boxes | gold 3: person 0.92, person 0.86, face 0.56 | more 0: 
+=== mark=0.4&rank=both&inside=1
+  cat      5 boxes | gold 1: chair 0.78 | more 0: 
+  bike     6 boxes | gold 4: face 0.89, person 0.88, face 0.86, person 0.83 | more 2: motorcycle 0.62, motorcycle 0.17
+  group   12 boxes | gold 9: face 1.00, person 0.99, face 0.99, person 0.98, face 0.97, face 0.95, person 0.91, face 0.88, face 0.75 | more 2: person 0.37, person 0.06
+  couple   3 boxes | gold 3: person 0.92, person 0.86, face 0.56 | more 0: 
+=== mark=0.5&rank=both&inside=1
+  cat      3 boxes | gold 1: chair 0.78 | more 0: 
+  bike     6 boxes | gold 4: face 0.89, person 0.88, face 0.86, person 0.83 | more 2: motorcycle 0.62, motorcycle 0.17
+  group   11 boxes | gold 9: face 1.00, person 0.99, face 0.99, person 0.98, face 0.97, face 0.95, person 0.91, face 0.88, face 0.75 | more 1: person 0.37
+  couple   3 boxes | gold 3: person 0.92, person 0.86, face 0.56 | more 0:

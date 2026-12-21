@@ -1,7 +1,9 @@
 # Diagnostics
 
-One-off checks written while working out why our own finder stays at about half of
-the things in the exam photos. Run from the repository's root:
+One-off checks written in December 2026 while working out why our own finder stayed at
+about half of the things in the exam photos, and while testing the ready-made finder that
+replaced it. `docs/JOURNEY.md` tells the story; `docs/results/` holds what these printed.
+Run from the repository's root:
 
     PYTHONPATH=. python scripts/diagnostics/<name>.py
 
@@ -24,3 +26,15 @@ the things in the exam photos. Run from the repository's root:
 
 `where_weak.py`, `chain_dfine.py` and `trace_cut.py` read the true outlines through
 `judge/measure.py`, which builds `data/cache/measured_truth_exam.json` on first use.
+| `app_chain.py` | The whole app as the browser runs it (find, cut, judge, remove repeats, gold row), for the old finder and for D-FINE nano with several settings |
+| `faces.py`, `dfine_browser/faces_time.py` | YuNet against our old finder's face boxes: how many faces, how fast |
+| `dfine_browser/recall.py` | The 500 exam photos through D-FINE nano in a real browser, the photo shrunk four ways |
+| `dfine_browser/app_time.py` | The app timed step by step in a real browser |
+| `compare_page.py` | A page for marking, photo by photo, which of two versions of the app makes the better stickers |
+| `dfine_new_kind.py` | Can D-FINE nano be taught a new kind? 50 photos by heart, with more or less of it free to change. Needs `scipy` |
+| `dfine_lessons.py` | Lesson files for the official D-FINE training code: COCO's boxes plus YuNet's faces |
+| `dfine_official_widen.py`, `dfine_official_config.py` | Room for one more kind in the official weights, and the settings file for the official training code |
+
+Some of these were written against files that have since moved: the files in `runs/dfine_test/`
+(made by `export_dfine.py`) and our old finder as a browser file. They are kept as the record of
+how each number was obtained.

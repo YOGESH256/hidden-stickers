@@ -1,0 +1,4 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/dfine_browser/faces_time.py
+browser: HeadlessChrome/159.0.0.0 Safari/537.36, headless | WASM, 4 threads | 20 test photos, shrinking the photo included
+  YuNet, one look at 640 px          file   0.23 MB | starts in  189 ms | per photo: middle 13 ms, average 14 ms, fastest 11, slowest 23
+  our finder, one look at 224 px     file  15.36 MB | starts in   27 ms | per photo: middle 100 ms, average 107 ms, fastest 97, slowest 163
