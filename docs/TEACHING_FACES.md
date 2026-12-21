@@ -311,9 +311,38 @@ By an independent teacher's faces, the student equals its teacher.
 | 0.4 | 5.0 | 83.7% | 82.6% | −1.1 |
 | 0.3 | 7.4 | 88.2% | 88.0% | −0.2 |
 
-The taught finder is also on average 0.08 less sure of the same box.
+**Reading.** About 1 point remains at equal box counts. **The loss is real.**
 
-**Reading.** Part of the loss is lower sureness, but about 1 point remains at equal box counts. **The loss is real.**
+### What exactly was lost, thing by thing
+
+Script: `scripts/diagnostics/what_was_lost.py`. The stock finder against run 1's pass 7, on the 713 photos no run has learned from (500 exam and 213 held-back), 2,722 true things. Both finders are compared at the same number of boxes a photo.
+
+| Things | Count | Stock found | Taught found | Change | Only stock finds | Only taught finds |
+|---|---|---|---|---|---|---|
+| All | 2,722 | 85.8% | 84.1% | −1.7 | 90 | 43 |
+| In photos with a face | 1,040 | 83.6% | 81.3% | −2.2 | 36 | 13 |
+| In photos with people, no face found | 779 | 87.8% | 86.6% | −1.2 | 23 | 14 |
+| **In photos with no person and no face** | 903 | 86.6% | 84.9% | **−1.7** | 31 | 16 |
+| People | 855 | 93.9% | 92.7% | −1.2 | 19 | 9 |
+| Animals | 264 | 90.9% | 92.4% | +1.5 | 2 | 6 |
+| Other things | 1,603 | 80.6% | 78.0% | −2.6 | 69 | 28 |
+
+For the 2,650 things both finders can box:
+
+| | Stock | Taught |
+|---|---|---|
+| How sure, on average | 0.502 | 0.500 |
+| Right name | 83.3% | 83.2% |
+| How well the box fits (overlap with the true box) | 0.884 | 0.878 |
+
+**Reading.**
+
+- **The loss is just as large in photos with no person and no face.** So face boxes are not pushing other things out. Whatever went wrong affects every kind of photo.
+- **Where both finders see a thing, they agree**: same sureness, same name, nearly the same box.
+- **The loss is at the margin.** 133 things are found by one finder and not the other, mostly the harder "other things". The taught finder lost 90 of these and gained 43. It behaves like the stock finder shaken slightly, with twice as many losses as gains.
+- **A correction.** An earlier version of this section said the taught finder was "0.08 less sure of the same box". That figure came from boxes picked because the stock finder was sure of them, which makes any other finder look less sure. Measured fairly, on true things, sureness is unchanged.
+
+This does not yet say whether learning faces caused it or the way of training did. Faces could still cost the model capacity everywhere. Only a control run without faces separates the two (section 9).
 
 ## 9. Why does it lose the 80 kinds? Three explanations
 
@@ -456,6 +485,28 @@ A smaller miss of the same kind: the makers' note on changing batch size says th
 
 **The cheap test, not yet run.** Blend the weights of the stock finder and the saved pass 10 at a few ratios (for example 70% stock, 30% taught) and mark each blend. This needs no training, about 15 minutes on Colab. It is a known method (WiSE-FT, 2022) for keeping old ability after fine-tuning, and it is roughly what the makers' smoothing setting would have done for us.
 
+### The test that separates the causes (built, not yet run)
+
+Notebook: `colab/dfine_faces_why.ipynb`. About 80 minutes, about 1.8 units. Two tests, each with its outcome and meaning written down beforehand:
+
+**Test 1, no training.** Saved passes in different forms, marked on the 713 unseen photos. Weights are combined by `scripts/diagnostics/dfine_official_mix.py`.
+
+| Form | If it scores like stock | If it scores like pass 14 |
+|---|---|---|
+| Pass 14 raw, against pass 14 as saved | | The "smoothed copy" was not smoothing anything in our run |
+| The average of passes 11 to 14 | The loss is the missing long average (explanation 3). We also have a finder to try, at no training cost | The taught weights have truly moved somewhere worse |
+| Blends of stock and pass 14 | A point between the two keeps the 80 kinds; then check whether it also has faces | No easy path back |
+
+Two of the forms are also marked with their norm layers measured afresh, and pass 14 raw is marked both ways. That last pair is a check on the tool itself: it should give the same marks.
+
+**Test 2, the control run.** The first run's training exactly (same 9,065 photos, same settings, same 5 passes), with the face boxes taken out of the lessons. Nothing new to learn.
+
+| The control at pass 5, against run 1 at pass 5 | Meaning |
+|---|---|
+| Loses the same points | Faces are innocent. Continuing to train a finished finder this way is what costs the points |
+| Keeps its points | Learning the new kind is what costs them |
+| Loses about half | Both contribute |
+
 ### What the research says about the problem as a whole
 
 - Adding a kind to a trained detector is called **class-incremental object detection**. It is a known hard problem, and some loss on the old kinds is the documented, expected outcome.
@@ -477,7 +528,9 @@ Sources: [D-FINE repository](https://github.com/Peterande/D-FINE), [CL-DETR](htt
 | I named "steps too large" as the cause without a test | Checking the gentler notebook before handing it over | That notebook was dropped unrun |
 | I named "no plain passes" as the likely cause | Four plain passes did not bring the 80 kinds back | Recorded as wrong |
 | The run was built from the makers' from-nothing recipe, not their fine-tune recipe, so the smoothed copy dropped the stock weights at once | Web search, then reading every fine-tune recipe they publish | Explanation 3, to be tested |
-| No control run without faces | Reading the research on this problem | Listed as an open test |
+| No control run without faces | Reading the research on this problem | Built into the diagnosis notebook |
+| I said the taught finder was "less sure" and that marks "bounce" between passes | The thing-by-thing check (section 8): sureness is unchanged, and the bounce was two different photo sets disagreeing | Corrected in section 8 |
+| Three causes named from what "fits", none isolated | The user pointed it out | A notebook with a control run and outcomes written down beforehand |
 
 ## 11. What is established, and what is not
 
@@ -529,10 +582,14 @@ Sources: [D-FINE repository](https://github.com/Peterande/D-FINE), [CL-DETR](htt
 | `scripts/diagnostics/faces_finetuned.py` | Mac checks 1 and 2 |
 | `scripts/diagnostics/app_chain.py` | Mac check 3, the whole app |
 | `scripts/diagnostics/same_budget.py` | Is the loss real or only lower sureness |
+| `scripts/diagnostics/what_was_lost.py` | The loss thing by thing, split by photos with and without faces |
+| `scripts/diagnostics/dfine_official_mix.py` | Averages and blends of saved weights, no training |
+| `scripts/diagnostics/dfine_lessons_why.py` | Lesson files for the control run and the 713 unseen photos |
 | `colab/dfine_faces_gate.ipynb` | The 8-minute gate |
 | `colab/dfine_faces_train.ipynb` | Training run 1 |
 | `colab/dfine_faces_pick_cell.py` | The extra cell: every saved pass, two marks |
 | `colab/dfine_faces_finish.ipynb` | The plain finish |
+| `colab/dfine_faces_why.ipynb` | The diagnosis: no-training tests and the control run |
 | `runs/dfine_faces_run1/` (not in git) | The taught finder and the raw Mac printouts |
 | Google Drive `hidden-stickers/dfine_faces_run1/` | Every saved pass of run 1 |
 | Google Drive `hidden-stickers/dfine_faces_run1_finish/` | Passes 11 to 14 and `dfine_faces_finish.onnx` |
