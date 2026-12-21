@@ -59,7 +59,9 @@ def main() -> None:
     from onnxruntime.transformers.onnx_model import OnnxModel
 
     OUT.mkdir(parents=True, exist_ok=True)
-    model = Answers(DFineForObjectDetection.from_pretrained(NAME).eval())
+    # .eval() on the wrapper too: the exporter puts a model back in the mode its outermost part was in,
+    # and a wrapper left in training mode would switch the whole finder to training mode after the export.
+    model = Answers(DFineForObjectDetection.from_pretrained(NAME)).eval()
     print(f"{NAME}: {sum(p.numel() for p in model.parameters()) / 1e6:.2f} million numbers | torch {torch.__version__}, onnx {onnx.__version__}, onnxruntime {ort.__version__}")
     wide, narrow = OUT / "dfine_n_640_32.onnx", OUT / "dfine_n_640.onnx"
     with warnings.catch_warnings(record=True) as caught:
