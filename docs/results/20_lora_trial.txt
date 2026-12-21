@@ -1,0 +1,16 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/dfine_lora_trial.py
+Loading weights:   0%|          | 0/644 [00:00<?, ?it/s]Loading weights: 100%|██████████| 644/644 [00:00<00:00, 12816.45it/s]
+Loading weights:   0%|          | 0/644 [00:00<?, ?it/s]Loading weights: 100%|██████████| 644/644 [00:00<00:00, 24855.36it/s]
+
+50 photos to learn by heart (129 faces) | 150 exam photos to mark on afterwards | 25 passes, 5 photos at a time | LoRA rank 16, scale 2.0
+  before any teaching                faces boxed: 0 of 129 (0%); 0 face boxes drawn, 0 of them on a face | the 80 kinds: 342 of 460 of COCO's boxes found with the right name (74%; before teaching 342), 984 boxes drawn, 445 of them right
+  before any teaching                ON 150 PHOTOS NOT LEARNED FROM: the 80 kinds found 83.9% at pass mark 0.4, 89.2% at 0.3 (of 558) | faces 48 px+: 0 of 21; all faces: 0 of 56; 0 face boxes drawn, 0 on a face
+way 'all': every number free, steps 0.0002 | 3.77 million numbers trained | loss 18.7 -> 13.1 | 8.4 min
+  after teaching, way 'all'          faces boxed: 113 of 129 (88%); 498 face boxes drawn, 414 of them on a face | the 80 kinds: 448 of 460 of COCO's boxes found with the right name (97%; before teaching 342), 515 boxes drawn, 479 of them right
+  after teaching, way 'all'          ON 150 PHOTOS NOT LEARNED FROM: the 80 kinds found 66.7% at pass mark 0.4, 70.6% at 0.3 (of 558) | faces 48 px+: 15 of 21; all faces: 46 of 56; 374 face boxes drawn, 229 on a face
+way 'lora': 132 layers given an add-on, steps 0.001; the new row of the naming layers, steps 0.0002 | 0.68 million numbers trained | loss 18.5 -> 12.8 | 9.2 min
+  after teaching, way 'lora'         faces boxed: 118 of 129 (91%); 212 face boxes drawn, 178 of them on a face | the 80 kinds: 442 of 460 of COCO's boxes found with the right name (96%; before teaching 342), 526 boxes drawn, 474 of them right
+  after teaching, way 'lora'         ON 150 PHOTOS NOT LEARNED FROM: the 80 kinds found 71.0% at pass mark 0.4, 73.1% at 0.3 (of 558) | faces 48 px+: 17 of 21; all faces: 46 of 56; 133 face boxes drawn, 82 on a face
+way 'lora-searchers': 51 layers given an add-on, steps 0.001; the new row of the naming layers, steps 0.0002 | 0.29 million numbers trained | loss 18.1 -> 16.1 | 3.6 min
+  after teaching, way 'lora-searchers' faces boxed: 81 of 129 (63%); 453 face boxes drawn, 213 of them on a face | the 80 kinds: 421 of 460 of COCO's boxes found with the right name (92%; before teaching 342), 704 boxes drawn, 459 of them right
+  after teaching, way 'lora-searchers' ON 150 PHOTOS NOT LEARNED FROM: the 80 kinds found 80.1% at pass mark 0.4, 82.6% at 0.3 (of 558) | faces 48 px+: 6 of 21; all faces: 23 of 56; 290 face boxes drawn, 50 on a face

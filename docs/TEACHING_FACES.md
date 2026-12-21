@@ -540,6 +540,51 @@ Sources for this table: [TensorFlow forum](https://discuss.tensorflow.org/t/how-
 
 Sources: [D-FINE repository](https://github.com/Peterande/D-FINE), [CL-DETR](https://arxiv.org/pdf/2304.03110v1.pdf), [Index-Aligned Query Distillation](https://arxiv.org/html/2508.11339v1), [MD-DETR](https://arxiv.org/html/2403.14797v2), [WiSE-FT](https://arxiv.org/abs/2109.01903v2).
 
+### LoRA against full fine-tuning: a small trial on the Mac
+
+**Why.** Every run so far used full fine-tuning: all 3.77 million weights free to change. The owner asked whether LoRA should have been used. LoRA freezes every trained weight and trains a small add-on next to each layer (two thin layers whose product is added to the layer's answer). In the layers that name the kinds, only the new "face" row learns, so the 80 old rows cannot change at all.
+
+**The trial.** Script: `scripts/diagnostics/dfine_lora_trial.py`. The same harsh little test as step 0 (50 photos learned by heart, 25 passes), with one addition that step 0 lacked: after teaching, each finder is marked on **150 exam photos it did not learn from**. That is what shows forgetting.
+
+```python
+class LoraLinear(torch.nn.Module):
+    """A frozen layer and a small trained add-on."""
+
+    def __init__(self, base: torch.nn.Linear):
+        super().__init__()
+        self.base = base                                              # the trained layer: frozen, never changes
+        self.down = torch.nn.Linear(base.in_features, RANK, bias=False)   # squeeze to 16 numbers
+        self.up = torch.nn.Linear(RANK, base.out_features, bias=False)    # and back out
+        torch.nn.init.zeros_(self.up.weight)                          # starts at zero: at first the finder answers exactly as before
+
+    def forward(self, x):
+        return self.base(x) + self.up(self.down(x)) * SCALE           # old answer + small learned correction
+```
+
+Before the run it was checked that a finder with the add-ons in place answers exactly as the stock finder does (difference 0.0).
+
+**Result** (raw: `results/20_lora_trial.txt`):
+
+| Way | Weights trained | The 80 kinds found on unseen photos (before: 83.9%) | Faces found on unseen photos (of 56) | Big faces (of 21) | Face boxes drawn, and share on a face |
+|---|---|---|---|---|---|
+| Full fine-tuning | 3.77 million | 66.7% (−17.2) | 46 | 15 | 374, 61% |
+| **LoRA on every layer** | 0.68 million | **71.0% (−12.9)** | 46 | 17 | 133, 62% |
+| LoRA on the searching part only | 0.29 million | 80.1% (−3.8) | 23 | 6 | 290, 17% |
+
+**Reading.**
+
+- **LoRA on every layer did better than full fine-tuning here on both counts.** It learned faces just as well (46 of 56, and 17 big ones against 15), forgot less of the 80 kinds (12.9 points against 17.2), and drew far fewer stray face boxes (133 against 374).
+- **LoRA on the searching part only** kept the 80 kinds best but hardly learned faces. This is the "learns less, forgets less" pattern the research describes.
+- **The owner's instinct had merit.** When asked, the answer given was that LoRA was probably not the right first choice. This trial says it deserves a real run.
+
+**What this trial cannot say.**
+
+- The losses here (13 to 17 points) are huge because 50 photos were learned by heart. A real run on 9,065 photos lost 1.5 points. Whether LoRA's edge survives at that scale is not known.
+- 150 photos, one run of each way. The gap between LoRA and full fine-tuning is 24 things out of 558.
+- LoRA was given larger steps (0.001) than full fine-tuning (0.0002), as is usual for it. That is a difference in recipe, not only in method.
+
+**What it would take to try for real.** The makers' training code has no LoRA. It would have to be added to that code and run on Colab: about 1.5 hours for a run like run 1.
+
 ## 10. Mistakes, in one place
 
 | Mistake | How it was found | What changed |
@@ -554,6 +599,7 @@ Sources: [D-FINE repository](https://github.com/Peterande/D-FINE), [CL-DETR](htt
 | The run was built from the makers' from-nothing recipe, not their fine-tune recipe, so the smoothed copy dropped the stock weights at once | Web search, then reading every fine-tune recipe they publish | Explanation 3, to be tested |
 | No control run without faces | Reading the research on this problem | Built into the diagnosis notebook |
 | I said the taught finder was "less sure" and that marks "bounce" between passes | The thing-by-thing check (section 8): sureness is unchanged, and the bounce was two different photo sets disagreeing | Corrected in section 8 |
+| The method options (full fine-tuning, LoRA, distillation, a separate model) were never laid out before the first paid run, and when asked I said LoRA was probably not the right first choice | The owner asked; the Mac trial then gave LoRA an edge | Trial recorded in section 9; a real LoRA run is on the list |
 | Three causes named from what "fits", none isolated | The user pointed it out | A notebook with a control run and outcomes written down beforehand |
 
 ## 11. What is established, and what is not
@@ -577,6 +623,7 @@ Sources: [D-FINE repository](https://github.com/Peterande/D-FINE), [CL-DETR](htt
 | Idea | Cost |
 |---|---|
 | Blend the stock weights with the taught ones (section 9, explanation 3) | about 15 minutes on Colab, no training |
+| A real run with LoRA on every layer (it beat full fine-tuning in the small Mac trial, section 9) | new code in the makers' training loop, then about 1.5 hours on Colab |
 | Rerun with the makers' fine-tune settings for smoothing and warm-up | about 1.5 hours on Colab |
 | A control run without faces | about 1.5 hours on Colab |
 | Rehearse on more COCO photos (29,000 instead of 9,065) | about 3 times the cost per pass |
@@ -640,6 +687,7 @@ Four photos prove nothing about the average, and the exam says the average is sl
 | `scripts/diagnostics/same_budget.py` | Is the loss real or only lower sureness |
 | `scripts/diagnostics/what_was_lost.py` | The loss thing by thing, split by photos with and without faces |
 | `scripts/diagnostics/dfine_official_mix.py` | Averages and blends of saved weights, no training |
+| `scripts/diagnostics/dfine_lora_trial.py` | LoRA against full fine-tuning, marked on photos not learned from |
 | `scripts/diagnostics/dfine_lessons_why.py` | Lesson files for the control run and the 713 unseen photos |
 | `colab/dfine_faces_gate.ipynb` | The 8-minute gate |
 | `colab/dfine_faces_train.ipynb` | Training run 1 |
