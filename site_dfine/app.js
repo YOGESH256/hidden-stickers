@@ -8,10 +8,15 @@
  *     exported by scripts/diagnostics/export_dfine.py), with ONE look at the photo at 640 pixels,
  *     instead of our own finder's five looks at 224.
  *   - D-FINE nano knows no faces. Where they come from is chosen in the address:
- *     ?faces=ours   our own finder, one look, used for its face boxes only (the default)
- *     ?faces=yunet  YuNet, a small ready-made face finder
+ *     ?faces=yunet  YuNet, a small ready-made face finder (the default)
+ *     ?faces=ours   our own finder, one look, used for its face boxes only
  *     ?faces=none   no faces, so no head stickers
  *   - A box may fall a little short of the size limits and still be kept (BOX_SLACK).
+ *   - Three settings that can be tried from the address (scripts/diagnostics/app_chain.py measures them):
+ *     ?mark=0.4     D-FINE nano's pass mark
+ *     ?rank=judge   of two stickers showing the same thing, keep the one the judge scores higher (as the live app does);
+ *                   ?rank=both keeps the one with the higher judge score x finder's sureness
+ *     ?inside=1     drop a box that lies mostly inside a surer box of the same kind; ?inside=0 keeps it
  *
  * The chain, with our own cutter and judge:
  *
@@ -28,12 +33,16 @@
  */
 
 const VERSION = "dfine-1"; // change when a model file changes, so browsers fetch the new one
-const FACES = new URLSearchParams(location.search).get("faces") || "ours"; // where face boxes come from: ours, yunet or none
+const ASKED = new URLSearchParams(location.search);
+const FACES = ASKED.get("faces") || "yunet"; // where face boxes come from: yunet, ours or none
+const RANK = ASKED.get("rank") || "both";    // repeats: "both" keeps the higher judge score x sureness, "judge" the higher judge score
+const DROP_INSIDE = (ASKED.get("inside") || "1") === "1", INSIDE = 0.7; // "mostly inside": this share of the box's area lies in the surer box
 
 // The same settings as the Python code. Keep the two in step.
 const SIZE = 512, MARGIN = 16, OUTLINE = 8, MAX_BYTES = 100000;            // sticker/make.py
 const FIND_SIZE = 224, GRID = 56, MOST = 30;                               // finder/own.py (now only for face boxes)
-const DFINE_SIZE = 640, DFINE_MARK = 0.3, DFINE_GUESSES = 300;             // D-FINE nano: its picture size, its pass mark, its guesses a photo
+const DFINE_SIZE = 640, DFINE_GUESSES = 300;                               // D-FINE nano: its picture size, its guesses a photo
+const DFINE_MARK = +(ASKED.get("mark") || 0.4);                            // ... and its pass mark
 const FACE_MARK = 0.2;                                                     // our own finder's face boxes: as sure as this or more (finder/own.py, GENEROUS_MARK)
 const YUNET_SIZE = 640, YUNET_MARK = 0.7, YUNET_SAME = 0.3;                // YuNet: picture size, pass mark, and how much two boxes on one face overlap
 // Generous finding: speak up when less sure, and look at the whole photo and at four zoomed-in pieces of it.
@@ -275,7 +284,14 @@ async function find(photo, m, say) {
     say("Finding faces…"); await paint();
     found.push(...await lookYunet(photo, m));
   }
-  return found.sort((a, b) => b.sure - a.sure).map(f => ({ sure: f.sure, label: f.label, box: [Math.round(f.box[0] * W), Math.round(f.box[1] * H), Math.round(f.box[2] * W), Math.round(f.box[3] * H)] }));
+  const kept = [];
+  for (const f of found.sort((a, b) => b.sure - a.sure)) {
+    // A box that lies mostly inside a surer box of the same kind is a part of that thing, or the same thing again.
+    const part = DROP_INSIDE && f.label !== "face" && kept.some(k => k.label === f.label &&
+      area([Math.max(f.box[0], k.box[0]), Math.max(f.box[1], k.box[1]), Math.min(f.box[2], k.box[2]), Math.min(f.box[3], k.box[3])]) >= INSIDE * area(f.box));
+    if (!part) kept.push(f);
+  }
+  return kept.map(f => ({ sure: f.sure, label: f.label, box: [Math.round(f.box[0] * W), Math.round(f.box[1] * H), Math.round(f.box[2] * W), Math.round(f.box[3] * H)] }));
 }
 
 /* Drop boxes too small to make a sticker and boxes that repeat another.
@@ -606,7 +622,7 @@ async function makeStickers(file, say) {
       const tidied = await clock("finish", async () => tidy(alpha, frame[2] - frame[0], frame[3] - frame[1]));
       const sticker = tidied && await clock("finish", async () => finish(photo, frame, tidied));
       if (!sticker) continue;
-      candidates.push({ label: region.label, box: region.box, sticker, ground: ground(tidied, frame, W, H), alpha: tidied, frame });
+      candidates.push({ label: region.label, box: region.box, sure: region.sure, sticker, ground: ground(tidied, frame, W, H), alpha: tidied, frame });
     }
   };
   await cutAll(regions);
@@ -616,7 +632,7 @@ async function makeStickers(file, say) {
     if (seen.some(other => overlap(face.box, other) >= 0.5)) continue; // the same face boxed twice
     seen.push(face.box);
     const made = await clock("finish", async () => head(photo, face, people, W, H));
-    if (made) candidates.push(made); else ownerless.push(face);
+    if (made) candidates.push({ ...made, sure: face.sure }); else ownerless.push(face);
   }
   await cutAll(filterRegions(ownerless, W, H));
 
@@ -624,8 +640,11 @@ async function makeStickers(file, say) {
     say("Judging " + (n + 1) + " of " + candidates.length + "…"); await paint();
     candidates[n].score = await clock("judge", () => judge(candidates[n].sticker, m));
   }
-  candidates.sort((a, b) => b.score - a.score);
-  // Of stickers showing nearly the same part of the photo, the better one stays.
+  // Of stickers showing nearly the same part of the photo, the better one stays. "Better" is the judge's score,
+  // or that score times how sure the finder was of the box: a vague box round a thing and its surroundings
+  // can make a sticker the judge likes, and a sure box round the thing itself should still win.
+  const worth = c => (RANK === "both" ? c.score * c.sure : c.score);
+  candidates.sort((a, b) => worth(b) - worth(a));
   const unique = [], repeats = [];
   for (const candidate of candidates) {
     const repeat = unique.some(other => {
@@ -636,6 +655,7 @@ async function makeStickers(file, say) {
     if (repeat) repeats.push({ label: candidate.label, box: candidate.box, score: candidate.score }); else unique.push(candidate);
   }
   // Best first. The gold row is the best few the judge is happy with; the rest wait under "show more".
+  unique.sort((a, b) => b.score - a.score);
   const stickers = [];
   for (const candidate of unique) {
     say("Finishing " + (stickers.length + 1) + " of " + unique.length + "…");
@@ -734,7 +754,7 @@ async function make(file) {
     const s = key => ((result.times[key] || 0) / 1000).toFixed(1);
     $("timing").textContent = "This photo: " + result.seconds.toFixed(1) + " s in all. Loading the models " + s("load") + " s (only the first time), finding " + s("find") +
       " s, cutting out " + s("cut") + " s, judging " + s("judge") + " s, finishing and saving " + ((+s("finish")) + (+s("save"))).toFixed(1) + " s. " +
-      result.found + " boxes, " + result.stickers.length + " stickers. Processor threads: " + ort.env.wasm.numThreads + (self.crossOriginIsolated ? "" : " (this address is not a secure one, so only one can be used)") + ". Faces from: " + FACES + ".";
+      result.found + " boxes, " + result.stickers.length + " stickers. Processor threads: " + ort.env.wasm.numThreads + (self.crossOriginIsolated ? "" : " (this address is not a secure one, so only one can be used)") + ". Faces from: " + FACES + ". Pass mark " + DFINE_MARK + ", repeats by " + RANK + ", boxes inside a surer one " + (DROP_INSIDE ? "dropped" : "kept") + ".";
     return result;
   } catch (problem) {
     say(problem.message || String(problem), true); $("empty").hidden = false;

@@ -48,12 +48,14 @@ TEST_SCRIPT = """<script>
 class Handler(SimpleHTTPRequestHandler):
     test_dir: Path | None = None
     site: Path = SITE
+    keep: bool = False  # let the browser keep model and runtime files, as site/_headers does on Cloudflare
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs": "text/javascript", ".wasm": "application/wasm", ".onnx": "application/octet-stream"}
 
     def end_headers(self) -> None:
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
-        self.send_header("Cache-Control", "no-store")
+        kept = self.keep and urlparse(self.path).path.startswith(("/models/", "/ort/"))
+        self.send_header("Cache-Control", "public, max-age=31536000, immutable" if kept else "no-store")
         super().end_headers()
 
     def send_bytes(self, body: bytes, kind: str) -> None:
@@ -101,9 +103,10 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8010)
     parser.add_argument("--test-dir", type=Path, default=None)
     parser.add_argument("--site", type=Path, default=SITE, help="the folder to serve (default site/; site_dfine/ is a test copy)")
+    parser.add_argument("--keep", action="store_true", help="let the browser keep the model files between visits, as the real site does (default: fetch everything afresh, for development)")
     parser.add_argument("--lan", action="store_true", help="also answer other devices on this network, such as a phone (default: this computer only)")
     args = parser.parse_args()
-    Handler.test_dir, Handler.site = args.test_dir, args.site.resolve()
+    Handler.test_dir, Handler.site, Handler.keep = args.test_dir, args.site.resolve(), args.keep
     print(f"open http://localhost:{args.port}  (Ctrl+C to stop)", flush=True)
     ThreadingHTTPServer(("0.0.0.0" if args.lan else "127.0.0.1", args.port), partial(Handler, directory=str(Handler.site))).serve_forever()
 
