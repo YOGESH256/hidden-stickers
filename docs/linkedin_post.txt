@@ -1,13 +1,17 @@
 LINKEDIN POST: HIDDEN STICKERS
-Draft written 21 December 2026. Every number below comes from docs/JOURNEY.md
-and docs/TEACHING_FACES.md. Edit freely; the notes at the bottom say what is
-safe to change.
+Rewritten 22 December 2026 around one thread: curiosity about open-source models
+on devices, several tries, then this. Every number comes from docs/JOURNEY.md and
+docs/TEACHING_FACES.md. Edit freely; the notes at the bottom say what is safe to change.
 
 =====================================================================
 VERSION 1: THE FULL STORY (about 330 words)
 =====================================================================
 
-I built a small app that turns one photo into a set of WhatsApp stickers. It runs entirely in your browser. Nothing is uploaded.
+Can useful AI run on your own device, with no server?
+
+I kept wondering about that. Small open-source models keep getting better, and I wanted to see how far they go on a laptop or a phone when nothing is sent to a server. So I picked one small problem and built it end to end.
+
+The result: one photo in, a set of WhatsApp stickers out. Everything runs in the browser. Your photo never leaves your device.
 
 Try it: https://hidden-stickers.pages.dev
 
@@ -15,47 +19,74 @@ Three small models do the work, about 41 MB together:
 
 1. A finder draws a box around every person, pet, object and face.
 2. A cut-out model keeps only the thing inside each box.
-3. A judge scores every sticker and shows the best ones first.
+3. A judge puts the best stickers first.
 
-The cut-out model and the judge I trained from scratch on a MacBook M1. The finder is where I learned the most.
+Getting here took several tries.
 
-I first trained my own finder. It found about half of the things in photos it had never seen. I then tried six ideas to improve it: more photos, a teacher model, a second teacher, fairer marking, bigger pictures, borrowed pretrained layers. None of them moved it.
+First I trained my own finder on a MacBook. It found about half of the things in photos it had never seen. I tried six ideas to improve it. None of them moved it.
 
-So I stopped guessing and ran three plain checks. They showed the model could learn; my way of teaching it was the limit. Then I put a ready-made open-source finder of half the size (D-FINE nano) through the same exam. It found nearly 9 in 10.
+Then I put an open-source finder of half the size, D-FINE nano, through the same exam. It found nearly 9 in 10. I switched. Good stickers went from 61 to 78 in every 100 things, and time per photo went from 1.2 s to 0.6 s.
 
-I switched. Good stickers went from 61 to 78 in every 100 real things, junk stickers from 44% down to 24%, and time per photo from 1.2 s to 0.6 s.
+That finder knew 80 kinds of thing and no faces. So I fine-tuned it to learn faces as an 81st kind. One model now does what two did.
 
-That finder knew 80 kinds of thing and no faces. So I taught it an 81st kind myself: faces, fine-tuned on a free-tier GPU. It now finds faces as well as the dedicated face model I had been using, and the app runs one model where it ran two. The honest cost: it finds about 1.5% fewer everyday things than before. I measured that and shipped it knowingly.
+The honest part: teaching it faces cost about 1.5 in every 100 of the everyday things it used to find. I tried again with LoRA. Same loss. I do not know why yet, and that is what I am digging into now.
 
 What I took away:
 
-- Build the exam before the model. Without 500 held-out photos I would still be guessing.
-- A failed experiment is only useful if you find out why it failed.
-- Measure the well-made thing on your own exam before trying to beat it.
-- Write down the cost of every change, not only the gain.
+- Build the exam before the model.
+- Test the good open-source model on your own exam before trying to beat it.
+- Write down what each change costs, not only what it gains.
 
-The whole record, wrong turns included, is written up with charts.
+If you have added a new class to a detector without losing the old ones, I would like to hear how you did it.
 
-#MachineLearning #ComputerVision #ObjectDetection #LearningInPublic #WebDev
+#OnDeviceAI #OpenSource #ComputerVision
 
 
 =====================================================================
-VERSION 2: SHORT (about 130 words)
+VERSION 2: SHORT (about 140 words)
 =====================================================================
 
-I built an app that turns one photo into WhatsApp stickers, entirely in the browser. Nothing is uploaded.
+I wanted to know how far small open-source models go on a device, with no server.
+
+So I built one thing end to end: one photo in, WhatsApp stickers out, all in the browser. Your photo never leaves your device.
 
 https://hidden-stickers.pages.dev
 
-Three small models, about 41 MB: one finds things and faces, one cuts them out, one picks the best stickers.
+Three small models, about 41 MB: one finds things and faces, one cuts them out, one picks the best.
 
-The lesson was in the finder. My own found half of the things in new photos, and six attempts to improve it changed nothing. A ready-made open-source one of half the size found 9 in 10 on my own exam. I switched, then taught it a new kind, faces, myself.
+My own finder found half of the things in new photos, and six attempts to improve it changed nothing. An open-source one of half the size (D-FINE nano) found 9 in 10 on my own exam. I switched, then fine-tuned it to find faces as well.
 
-Good stickers: 61 to 78 in every 100 real things. Time per photo: 1.2 s to 0.6 s.
+It cost about 1.5 in 100 of the things it used to find. Full fine-tuning and LoRA both. Still working out why.
 
-Biggest takeaway: build the exam before the model.
+Biggest lesson: build the exam before the model.
 
-#MachineLearning #ComputerVision #LearningInPublic
+#OnDeviceAI #OpenSource #ComputerVision
+
+
+=====================================================================
+OTHER FIRST LINES TO TRY (the first line is what shows before "see more")
+=====================================================================
+
+  I wanted to know how far small open-source models go on a device.
+  My own model found half. A free one of half the size found 9 in 10.
+  I taught an open-source model a new trick. It forgot a little of the old ones.
+
+
+=====================================================================
+HOW TO POST IT (from a web search on 22 December 2026; mostly vendor blogs,
+so rough guidance, and they disagree with each other in places)
+=====================================================================
+
+  First line    Short, under about 60 characters, with something concrete in it.
+  Length        300 to 400 words in short paragraphs is the range most often given.
+  The link      A link in the post is reported to cost reach (one study: about 19%
+                at the median). Putting it in the first comment used to be the
+                advice; reports from 2026 say such comments are now held back too.
+                The app link is the point of this post, so it stays in the post.
+  Picture       Attach a screen recording or screenshot of the app straight to the
+                post. Use a photo you are happy to make public.
+  Hashtags      They no longer add reach. Two or three as a topic label are enough.
+  Afterwards    Answer the comments. The closing question is there to invite them.
 
 
 =====================================================================
@@ -63,6 +94,8 @@ NOTES (not part of the post)
 =====================================================================
 
 Where each number comes from
+  LoRA, same loss      82.3% found against 83.7% stock on the exam (docs/results/21_lora_run.txt);
+                       full fine-tuning 82.2%
   about 41 MB          dfine 15.5 + cutter 15.7 + judge 9.4 MB. With the program
                        that runs them (14.9 MB) the first download is about 56 MB.
   about half           own finder, 52% of things found with its 5 surest boxes
@@ -90,6 +123,8 @@ Choices that are yours
   than any wording. Use a photo you are happy to make public.
 
 Things not to claim
+  That the fine-tuning was on a free GPU: it ran on paid Colab units. (The earlier
+  draft said "free-tier"; that was wrong and is gone.)
   That every model is your own: the finder is D-FINE nano, fine-tuned by you.
   That it is better at everything than before: it finds slightly fewer everyday things.
   Phone speed: it was timed on a laptop only.
