@@ -56,7 +56,7 @@ def reports(app: str, photos: list[Path], query: str, wait: int) -> dict[str, di
         threading.Thread(target=server.serve_forever, daemon=True).start()
         for n, photo in enumerate(photos):
             report = folder / f"report_photo_{n}.jpg.json"
-            with tempfile.TemporaryDirectory() as profile:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:  # the browser may still be tidying its own files
                 chrome = subprocess.Popen([CHROME, "--headless=new", "--no-first-run", f"--user-data-dir={profile}", "--window-size=1280,1000",
                                            f"http://127.0.0.1:{port}/?test=photo_{n}.jpg" + ("&" + query if query else "")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 started = time.time()

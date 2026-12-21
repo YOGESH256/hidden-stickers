@@ -123,7 +123,7 @@ class Handler(SimpleHTTPRequestHandler):
 def browse(address: str, report: Path, wait: int) -> dict:
     """Open the address in headless Chrome and wait for the page to send its report."""
     report.unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory() as profile:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:  # the browser may still be tidying its own files
         chrome = subprocess.Popen([CHROME, "--headless=new", "--no-first-run", f"--user-data-dir={profile}", "--window-size=1280,1000", address], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         started = time.time()
         while time.time() - started < wait and not report.exists():
