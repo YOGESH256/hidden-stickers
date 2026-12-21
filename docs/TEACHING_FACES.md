@@ -514,6 +514,29 @@ Two of the forms are also marked with their norm layers measured afresh, and pas
 - The standard further remedy is **distillation**: the old model's answers are used as a teacher while the new one trains. We do not do this.
 - We never ran a **control**: the same training without faces. It would show whether faces cause the loss or the recipe does by itself.
 
+### Has anyone else done this and hit the same problem?
+
+Searched on 21 December 2026: the web, and the public issue trackers of D-FINE and of RT-DETR (the model D-FINE is built on).
+
+| Who | What they did | What happened |
+|---|---|---|
+| TensorFlow forum user | Fine-tuned a COCO detector on 2 new kinds only | It forgot all the original kinds |
+| Ultralytics discussion 6849 | Fine-tuned YOLOv8 on 300 photos of one kind | It predicted none of the other kinds. Maintainers: mix COCO photos in, use a low step size, 1,000 to 1,500 photos per kept kind. One maintainer: freezing layers would not help |
+| Ultralytics forum 988 | Wanted to add 2 kinds to YOLOv8n and keep the 80 | Only answer: a method that leaves the old weights alone and adds a second head, "but it will make the model slower" |
+| A YOLOv8 study (arXiv 2505.01016) | Fine-tuned on 6 fruit kinds, then measured COCO | Under 0.1 points lost, but only because the original head was kept separate and untouched: two heads, not one |
+| D-FINE issue 146 | Fine-tuned D-FINE | "On the first epoch the quality drops a lot." No answer from the makers |
+| D-FINE issue 169 | Fine-tuned D-FINE, unstable | A maker: prefer the Objects365 weights as a start, avoid the Objects365+COCO ones |
+| D-FINE issue 108 | Fine-tuned D-FINE, poor marks | No cause found. A contributor points to their own training code instead |
+
+What this adds up to:
+
+- **The general problem is common and has a name.** Everyone who adds a kind to a trained detector meets forgetting. The standard cure is the one we already use: keep the old kinds' boxes in the lessons.
+- **Nobody reports our exact case** (D-FINE, keep 80 kinds, add 1). Searches of both trackers for "forget", "new class" and "incremental" return nothing.
+- **Nobody shows numbers for a single-head model that kept every old kind at no cost.** The one "no loss" result kept the old model untouched and added a separate head. That is what the app already does with YuNet.
+- **Two open bug reports touch code our run used.** Issue 331: in the makers' second stage, changing `ema.decay` has no effect, because the formula captured the old value when it was built. Issue 361: with `--use-amp`, two parts of the loss are computed in half precision and one reads about 5 times too large. The makers' own README command uses `--use-amp`, so the stock finder was trained the same way. Neither is shown to cause our loss.
+
+Sources for this table: [TensorFlow forum](https://discuss.tensorflow.org/t/how-to-keep-original-classes-when-finetuning-a-model/13777), [Ultralytics discussion 6849](https://github.com/orgs/ultralytics/discussions/6849), [Ultralytics forum 988](https://community.ultralytics.com/t/add-new-classes-to-yolov8n-or-yolo11n-pretrained-model-without-losing-coco-classes/988), [Fine-Tuning Without Forgetting](https://arxiv.org/abs/2505.01016), D-FINE issues [108](https://github.com/Peterande/D-FINE/issues/108), [146](https://github.com/Peterande/D-FINE/issues/146), [169](https://github.com/Peterande/D-FINE/issues/169), [331](https://github.com/Peterande/D-FINE/issues/331), [361](https://github.com/Peterande/D-FINE/issues/361).
+
 Sources: [D-FINE repository](https://github.com/Peterande/D-FINE), [CL-DETR](https://arxiv.org/pdf/2304.03110v1.pdf), [Index-Aligned Query Distillation](https://arxiv.org/html/2508.11339v1), [MD-DETR](https://arxiv.org/html/2403.14797v2), [WiSE-FT](https://arxiv.org/abs/2109.01903v2).
 
 ## 10. Mistakes, in one place
