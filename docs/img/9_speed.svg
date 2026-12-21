@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="204" viewBox="0 0 820 204" role="img" aria-label="Time per photo in the browser">
+<rect width="820" height="204" fill="#ffffff"/>
+<text x="14.0" y="26.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Time per photo in the browser</text>
+<text x="14.0" y="45.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Middle of 20 test photos, headless Chrome on an M1 laptop, ONNX Runtime Web with 4 threads. The download stays about 56 MB.</text>
+<rect x="14" y="58" width="11" height="11" rx="2" fill="#257de0"/>
+<text x="30.0" y="68.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">our own finder, five looks at 224 px</text>
+<rect x="286.0" y="58" width="11" height="11" rx="2" fill="#f47230"/>
+<text x="302.0" y="68.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">D-FINE nano, one look at 640 px, and YuNet</text>
+<line x1="311.0" y1="82" x2="311.0" y2="170" stroke="#c2c2c2" stroke-width="1"/>
+<text x="311.0" y="186.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">0 ms</text>
+<line x1="422.2" y1="82" x2="422.2" y2="170" stroke="#e7e7e7" stroke-width="1"/>
+<text x="422.2" y="186.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">350 ms</text>
+<line x1="533.5" y1="82" x2="533.5" y2="170" stroke="#e7e7e7" stroke-width="1"/>
+<text x="533.5" y="186.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">700 ms</text>
+<line x1="644.8" y1="82" x2="644.8" y2="170" stroke="#e7e7e7" stroke-width="1"/>
+<text x="644.8" y="186.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">1050 ms</text>
+<line x1="756.0" y1="82" x2="756.0" y2="170" stroke="#e7e7e7" stroke-width="1"/>
+<text x="756.0" y="186.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">1400 ms</text>
+<text x="301.0" y="109.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Finding</text>
+<path d="M311.0,91.0 h184.2 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-184.2 z" fill="#257de0"/>
+<text x="505.2" y="101.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">592 ms</text>
+<path d="M311.0,106.0 h31.6 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-31.6 z" fill="#f47230"/>
+<text x="352.6" y="116.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">112 ms</text>
+<text x="301.0" y="151.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">The whole run: find, cut, judge, finish, save</text>
+<path d="M311.0,133.0 h380.9 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-380.9 z" fill="#257de0"/>
+<text x="701.9" y="143.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">1211 ms</text>
+<path d="M311.0,148.0 h185.8 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-185.8 z" fill="#f47230"/>
+<text x="506.8" y="158.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">597 ms</text>
+</svg>

@@ -1,0 +1,4 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/dfine_browser/app_time.py
+20 test photos, headless Chrome, WASM. Times are the app's own clock, in ms per photo (middle of the 20).
+                                                             find    cut  judge  finish   save  whole run  things found  stickers  threads
+the app (site/)                                               114    119    141      42     40        490           7.6       2.5        4

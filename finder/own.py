@@ -69,8 +69,11 @@ DEFAULT = FACES if FACES.exists() else data.ROOT / "runs" / "finder_224" / "best
 class Finder(nn.Module):
     """A U-Net that goes all the way down but only two steps back up, to the grid's size."""
 
-    def __init__(self, outputs: int = OUTPUTS_EXTRA):
+    def __init__(self, outputs: int = OUTPUTS_EXTRA, size: int = SIZE):
         super().__init__()
+        # The photo size this finder was trained at. A finder only works at that size:
+        # it has learned how many pixels wide a thing of each size looks.
+        self.size = size
         # Same layers as the cut-out model, so what that model learned can be
         # borrowed (see train_own.py). Its last two up-steps are left unused.
         self.net = UNet(num_classes=1)
@@ -99,6 +102,7 @@ def read_boxes(answer: torch.Tensor, pass_mark: float = PASS_MARK, most: int = 3
     """Grid answers -> for each photo, [{"box": (l, t, r, b) as shares 0..1, "kind", "sure"}], surest first."""
     sizes = answer[:, 1:3].sigmoid()
     kinds = answer[:, 3 : 3 + COCO].argmax(dim=1)
+    rows, columns = answer.shape[-2:]  # the grid: 56 x 56 for a finder that sees 224 pixels
     # Each "centre" picture is read the same way. The first is for COCO's
     # kinds; a round 3 finder has two more, for faces and for other things.
     pictures = [(answer[:, 0], None)]
@@ -110,7 +114,7 @@ def read_boxes(answer: torch.Tensor, pass_mark: float = PASS_MARK, most: int = 3
         # A cell counts only if no neighbour in its 3 x 3 patch is surer: one answer per thing.
         peak = (sure == F.max_pool2d(sure[:, None], 3, stride=1, padding=1)[:, 0]) & (sure > pass_mark)
         for n, y, x in torch.nonzero(peak).tolist():
-            cx, cy = (x + 0.5) / GRID, (y + 0.5) / GRID
+            cx, cy = (x + 0.5) / columns, (y + 0.5) / rows
             w, h = sizes[n, 0, y, x].item(), sizes[n, 1, y, x].item()
             box = (max(0.0, cx - w / 2), max(0.0, cy - h / 2), min(1.0, cx + w / 2), min(1.0, cy + h / 2))
             kind = int(kinds[n, y, x]) if fixed_kind is None else fixed_kind
@@ -120,7 +124,14 @@ def read_boxes(answer: torch.Tensor, pass_mark: float = PASS_MARK, most: int = 3
 
 def load(path: Path, dev: torch.device) -> Finder:
     saved = torch.load(path, map_location="cpu", weights_only=True)
-    model = Finder(outputs=saved["model"]["head.weight"].shape[0])  # 83 for rounds 1 and 2, 85 for round 3
+    # 83 outputs for rounds 1 and 2, 85 for round 3. The photo size it was trained at is saved with it.
+    outputs, size = saved["model"]["head.weight"].shape[0], saved.get("size", SIZE)
+    if saved.get("backbone"):  # a test finder with borrowed eyes (finder/borrowed.py)
+        from . import borrowed
+
+        model = borrowed.Finder(outputs=outputs, size=size, pretrained=False)
+    else:
+        model = Finder(outputs=outputs, size=size)
     model.load_state_dict(saved["model"])
     return model.to(dev).eval()
 
@@ -143,14 +154,15 @@ def find(model: Finder, image: Image.Image, dev: torch.device, pass_mark: float 
     [{"box": (left, top, right, bottom) in pixels, "label": "person"}], plus "sure".
 
     With `pieces` the finder also looks at four zoomed-in pieces of the photo.
-    The model only ever sees 224 pixels, so a small thing in the whole photo
+    The model only ever sees a small picture (224 pixels, unless it was trained
+    at another size), so a small thing in the whole photo
     is a blur; in a piece it is nearly twice as big. The whole photo is still
     looked at, for the big things a piece would cut through.
     """
     image = image.convert("RGB")
     views = [WHOLE] + (PIECES if pieces else [])
     crops = [
-        np.asarray(image.crop((round(l * image.width), round(t * image.height), round(r * image.width), round(b * image.height))).resize((SIZE, SIZE), Image.Resampling.BILINEAR))
+        np.asarray(image.crop((round(l * image.width), round(t * image.height), round(r * image.width), round(b * image.height))).resize((model.size, model.size), Image.Resampling.BILINEAR))
         for l, t, r, b in views
     ]
     x = data.to_model_input(torch.from_numpy(np.stack(crops)).to(dev))

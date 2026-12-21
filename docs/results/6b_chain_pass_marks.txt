@@ -1,0 +1,69 @@
+$ DFINE_MARK=0.4 BOX_SLACK=0.85 PYTHONPATH=. .venv/bin/python scripts/diagnostics/chain_dfine.py 640
+
+finder: D-FINE nano, one look at 640 px, pass mark 0.4
+a box may fall short of the size limits by a factor of 0.85
+scripts/diagnostics/chain_dfine.py:24: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /Users/runner/work/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:214.)
+  x = torch.from_numpy(np.asarray(image.convert("RGB").resize((SIDE, SIDE), Image.Resampling.BILINEAR))).to(dev).permute(2, 0, 1)[None].float() / 255
+999 sticker-size things; 1366 stickers made, 25% of them match no thing
+  ALL                         999 things | boxed: normal  91%, generous  91% | good sticker made  83% | boxed but cut badly   9% | never boxed   9%
+by size:
+  small (under 5% of photo)    51 things | boxed: normal  88%, generous  88% | good sticker made  76% | boxed but cut badly  12% | never boxed  12%
+  medium (5 to 20%)           516 things | boxed: normal  88%, generous  88% | good sticker made  81% | boxed but cut badly   8% | never boxed  12%
+  large (over 20%)            432 things | boxed: normal  94%, generous  94% | good sticker made  86% | boxed but cut badly   9% | never boxed   6%
+cut off by the photo edge or not:
+  whole in the photo          654 things | boxed: normal  90%, generous  90% | good sticker made  83% | boxed but cut badly   7% | never boxed  10%
+  touches the photo edge      345 things | boxed: normal  91%, generous  91% | good sticker made  82% | boxed but cut badly  11% | never boxed   9%
+by kind (20 or more things):
+  person                      298 things | boxed: normal  96%, generous  96% | good sticker made  92% | boxed but cut badly   5% | never boxed   4%
+  motorcycle                   37 things | boxed: normal  86%, generous  86% | good sticker made  65% | boxed but cut badly  22% | never boxed  14%
+  chair                        36 things | boxed: normal  81%, generous  81% | good sticker made  64% | boxed but cut badly  17% | never boxed  19%
+  dining table                 32 things | boxed: normal  88%, generous  88% | good sticker made  59% | boxed but cut badly  31% | never boxed  12%
+  couch                        24 things | boxed: normal  92%, generous  92% | good sticker made  62% | boxed but cut badly  29% | never boxed   8%
+  toilet                       24 things | boxed: normal  83%, generous  83% | good sticker made  75% | boxed but cut badly  12% | never boxed  17%
+  car                          22 things | boxed: normal  95%, generous  95% | good sticker made  82% | boxed but cut badly  14% | never boxed   5%
+  dog                          22 things | boxed: normal  95%, generous  95% | good sticker made  91% | boxed but cut badly   5% | never boxed   5%
+  cat                          22 things | boxed: normal  95%, generous  95% | good sticker made  91% | boxed but cut badly   5% | never boxed   5%
+  bowl                         21 things | boxed: normal  95%, generous  95% | good sticker made  90% | boxed but cut badly   5% | never boxed   5%
+  train                        21 things | boxed: normal  90%, generous  90% | good sticker made  90% | boxed but cut badly   0% | never boxed  10%
+by group:
+  people                      298 things | boxed: normal  96%, generous  96% | good sticker made  92% | boxed but cut badly   5% | never boxed   4%
+  pets and animals            143 things | boxed: normal  94%, generous  94% | good sticker made  87% | boxed but cut badly   8% | never boxed   6%
+  vehicles                    133 things | boxed: normal  89%, generous  89% | good sticker made  77% | boxed but cut badly  12% | never boxed  11%
+  food                         64 things | boxed: normal  91%, generous  91% | good sticker made  88% | boxed but cut badly   3% | never boxed   9%
+  furniture                   157 things | boxed: normal  86%, generous  86% | good sticker made  69% | boxed but cut badly  18% | never boxed  14%
+  everything else             204 things | boxed: normal  85%, generous  85% | good sticker made  79% | boxed but cut badly   7% | never boxed  15%
+
+$ DFINE_MARK=0.5 BOX_SLACK=0.85 PYTHONPATH=. .venv/bin/python scripts/diagnostics/chain_dfine.py 640
+
+finder: D-FINE nano, one look at 640 px, pass mark 0.5
+a box may fall short of the size limits by a factor of 0.85
+scripts/diagnostics/chain_dfine.py:24: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /Users/runner/work/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:214.)
+  x = torch.from_numpy(np.asarray(image.convert("RGB").resize((SIDE, SIDE), Image.Resampling.BILINEAR))).to(dev).permute(2, 0, 1)[None].float() / 255
+999 sticker-size things; 1142 stickers made, 20% of them match no thing
+  ALL                         999 things | boxed: normal  87%, generous  87% | good sticker made  79% | boxed but cut badly   9% | never boxed  13%
+by size:
+  small (under 5% of photo)    51 things | boxed: normal  82%, generous  82% | good sticker made  69% | boxed but cut badly  14% | never boxed  18%
+  medium (5 to 20%)           516 things | boxed: normal  84%, generous  84% | good sticker made  77% | boxed but cut badly   8% | never boxed  16%
+  large (over 20%)            432 things | boxed: normal  91%, generous  91% | good sticker made  83% | boxed but cut badly   9% | never boxed   9%
+cut off by the photo edge or not:
+  whole in the photo          654 things | boxed: normal  88%, generous  88% | good sticker made  81% | boxed but cut badly   7% | never boxed  12%
+  touches the photo edge      345 things | boxed: normal  87%, generous  87% | good sticker made  77% | boxed but cut badly  12% | never boxed  13%
+by kind (20 or more things):
+  person                      298 things | boxed: normal  94%, generous  94% | good sticker made  89% | boxed but cut badly   5% | never boxed   6%
+  motorcycle                   37 things | boxed: normal  84%, generous  84% | good sticker made  59% | boxed but cut badly  24% | never boxed  16%
+  chair                        36 things | boxed: normal  78%, generous  78% | good sticker made  61% | boxed but cut badly  17% | never boxed  22%
+  dining table                 32 things | boxed: normal  75%, generous  75% | good sticker made  47% | boxed but cut badly  28% | never boxed  25%
+  couch                        24 things | boxed: normal  88%, generous  88% | good sticker made  58% | boxed but cut badly  29% | never boxed  12%
+  toilet                       24 things | boxed: normal  79%, generous  79% | good sticker made  71% | boxed but cut badly  12% | never boxed  21%
+  car                          22 things | boxed: normal  86%, generous  86% | good sticker made  77% | boxed but cut badly   9% | never boxed  14%
+  dog                          22 things | boxed: normal  91%, generous  91% | good sticker made  86% | boxed but cut badly   5% | never boxed   9%
+  cat                          22 things | boxed: normal  95%, generous  95% | good sticker made  91% | boxed but cut badly   5% | never boxed   5%
+  bowl                         21 things | boxed: normal  86%, generous  86% | good sticker made  81% | boxed but cut badly   5% | never boxed  14%
+  train                        21 things | boxed: normal  90%, generous  90% | good sticker made  90% | boxed but cut badly   0% | never boxed  10%
+by group:
+  people                      298 things | boxed: normal  94%, generous  94% | good sticker made  89% | boxed but cut badly   5% | never boxed   6%
+  pets and animals            143 things | boxed: normal  92%, generous  92% | good sticker made  86% | boxed but cut badly   7% | never boxed   8%
+  vehicles                    133 things | boxed: normal  85%, generous  85% | good sticker made  73% | boxed but cut badly  12% | never boxed  15%
+  food                         64 things | boxed: normal  88%, generous  88% | good sticker made  83% | boxed but cut badly   6% | never boxed  12%
+  furniture                   157 things | boxed: normal  80%, generous  80% | good sticker made  63% | boxed but cut badly  18% | never boxed  20%
+  everything else             204 things | boxed: normal  81%, generous  81% | good sticker made  75% | boxed but cut badly   7% | never boxed  19%

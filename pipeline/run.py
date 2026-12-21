@@ -3,6 +3,7 @@
     python -m pipeline.run party.jpg
     python -m pipeline.run party.jpg --out-dir my_stickers/ --captions
     python -m pipeline.run party.jpg --sam             # cut out with ready-made SAM instead
+    python -m pipeline.run party.jpg --ready-finder    # find as the browser app does: D-FINE nano and YuNet
 
 What happens, in order:
 
@@ -43,6 +44,11 @@ TASK = "<OD>"  # Florence-2's "name the objects" task
 LONGEST = 2048  # bigger photos are shrunk to this; a sticker is only 512 wide
 MIN_SHARE = 0.008  # a box must cover at least this share of the photo
 MIN_SIDE = 96  # ... and be at least this many pixels on its short side
+# The two limits above are meant for the thing. A finder's box often comes out a little
+# smaller than the thing it is drawn round, and a thing just over the limit was then thrown
+# away before the cutter ever saw it (53 of 999 things in the exam photos). So a box may
+# fall this far short of the limits and still be kept.
+BOX_SLACK = 0.85
 SAME_BOX = 0.7  # two boxes overlapping this much count as the same thing
 ROOM = 0.08  # extra space kept around a box, as a share of its size
 MIN_SURE = 0.6  # SAM must be at least this sure of a shape
@@ -80,6 +86,7 @@ class Models:
     size: int = 0  # the photo size our U-Net was trained at
     own_finder: Any = None  # finder.own.Finder: finds things instead of Florence-2 when present
     generous: bool = False  # our own finder proposes many more boxes (finder.own.GENEROUS_MARK, pieces); needs a judge
+    ready: Any = None  # finder.ready.Finders: D-FINE nano and YuNet, the finders the browser app uses
     judge: Any = None  # judge.model.Judge, when one has been trained
     captioner: Any = None  # caption.write.Captioner, when captions are on
 
@@ -145,7 +152,7 @@ def filter_regions(regions: list[dict], width: int, height: int) -> list[dict]:
     kept: list[dict] = []
     for region in sorted(regions, key=lambda r: area(r["box"])):
         left, top, right, bottom = region["box"]
-        if min(right - left, bottom - top) < MIN_SIDE or area(region["box"]) < MIN_SHARE * width * height:
+        if min(right - left, bottom - top) < MIN_SIDE * BOX_SLACK or area(region["box"]) < MIN_SHARE * BOX_SLACK**2 * width * height:
             continue
         if any(overlap(region["box"], other["box"]) >= SAME_BOX for other in kept):
             continue
@@ -214,7 +221,9 @@ def ground(cut: Image.Image, room: tuple[int, int, int, int], photo_size: tuple[
 
 def candidates(photo: Image.Image, models: Models, say=print) -> list[Candidate]:
     """Steps 1 to 3: every thing found in the photo, cut out, as a plain sticker."""
-    if models.own_finder is not None:
+    if models.ready is not None:
+        found = models.ready.find(photo)
+    elif models.own_finder is not None:
         from finder import own
 
         if models.generous:
@@ -321,13 +330,18 @@ def make_stickers(photo: Image.Image, models: Models, keep_all: bool = False, sa
         scores = models.judge.score(models.florence, models.processor, [c.sticker for c in results], models.dev)
         for candidate, score in zip(results, scores):
             candidate.score = score
-        results.sort(key=lambda c: c.score, reverse=True)
+        # Best first. With the ready-made finders, "best" for choosing between repeats is the judge's score
+        # times how sure the finder was of the box, as in site/app.js: a vague box round a thing and its
+        # surroundings can make a sticker the judge likes, and a sure box round the thing itself should win.
+        results.sort(key=lambda c: c.score * c.sure if models.ready is not None and c.sure > 0 else c.score, reverse=True)
         for candidate in results:
             say(f"  judge: {candidate.score:.2f}  {candidate.label}")
         if not keep_all:
             results = [c for c in results if c.score >= KEEP_SCORE]
     before = len(results)
     results = drop_repeats(results)
+    if models.judge:
+        results.sort(key=lambda c: c.score, reverse=True)
     if len(results) < before:
         say(f"  dropped {before - len(results)} that repeated another sticker")
     if models.captioner:
@@ -377,6 +391,7 @@ def main() -> None:
     parser.add_argument("--out-dir", type=Path, default=None, help="default: <photo name>_stickers next to the photo")
     parser.add_argument("--sam", action="store_true", help="cut out with ready-made SAM instead of our own model")
     parser.add_argument("--own-finder", action="store_true", help="find things with our own finder instead of Florence-2")
+    parser.add_argument("--ready-finder", action="store_true", help="find things with D-FINE nano and faces with YuNet, as the browser app does (finder/ready.py)")
     parser.add_argument("--generous", action="store_true", help="with --own-finder: propose many more boxes (lower pass mark, zoomed-in pieces) and leave the sorting to the judge")
     parser.add_argument("--model", type=Path, default=CUTTER, help="which of our trained cut-out models to use")
     parser.add_argument("--captions", action="store_true", help="write a short caption under each sticker")
@@ -391,6 +406,10 @@ def main() -> None:
 
     started = time.perf_counter()
     models = load_models(args.model, captions=args.captions, sam=args.sam)
+    if args.ready_finder:
+        from finder import ready
+
+        models.ready = ready.load(models.dev)
     if args.own_finder:
         from finder import own
 

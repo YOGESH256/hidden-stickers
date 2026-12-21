@@ -21,6 +21,15 @@ again every 50 steps, because both lessons' pulls change as training goes on
 and that comparing directions, cosine, beats comparing sizes).
 --probe times a few steps and says how long the whole run would take.
 
+A finder that sees a larger picture: --size 320. Small things are what the
+finder misses most, and at 224 pixels they are only a few pixels wide. The
+model's numbers stay the same in count (the file is no bigger); each look
+takes about twice as long. The stored photos must be larger too, so prepare
+them at the same size first:
+
+    python -m finder.train_own --prepare --size 320
+    python -m finder.train_own --size 320 --carry-on runs/finder_224_faces/best.pt --teacher --out runs/finder_320
+
 Faces and other things COCO never boxes, learned from Florence-2 (round 3):
 
     python -m finder.teach train                  # save Florence-2's boxes for our first set of photos
@@ -63,6 +72,12 @@ from cutout.model import count_parameters
 from . import own
 
 STORE = 256  # photos are kept at this size; a random part is cut out and shrunk to own.SIZE
+
+
+def store_for(size: int) -> int:
+    """The size photos are kept at for a finder that sees `size` pixels: a little larger,
+    so that the random part cut out in training is still about as sharp as what the finder sees."""
+    return STORE if size == own.SIZE else size * 6 // 5
 MOST = 24  # boxes kept per photo (the biggest)
 MIN_SHARE = 0.01  # a thing must cover at least this share of the photo
 MIN_SIDE = 0.06  # ... and at least this share of the photo's width and of its height
@@ -105,17 +120,17 @@ def download(names: list[str]) -> None:
         subprocess.run(["curl", "--silent", "--fail", "--retry", "5", "--parallel", "--parallel-max", "16", "--config", "-"], input=config.encode(), check=False)
 
 
-def fetch_listed() -> None:
+def fetch_listed(store: int = STORE) -> None:
     """On a fresh machine: download the extra photos the list already names, and shrink them."""
     listed = json.loads(MORE_LIST.read_text())
     download([item["file"] for item in listed])
     missing = [item["file"] for item in listed if not (MORE / item["file"]).exists()]
     if missing:
         raise SystemExit(f"{len(missing)} of the listed photos could not be downloaded (first: {missing[0]}): run this again")
-    shrink("more", listed, MORE)
+    shrink("more", listed, MORE, store)
 
 
-def fetch(count: int, seed: int = 0, living: bool = False) -> None:
+def fetch(count: int, seed: int = 0, living: bool = False, store: int = STORE) -> None:
     """Pick `count` photos from COCO's big training set, download them and shrink them.
 
     Only photos with two or more sticker-size things are picked: photos with
@@ -146,17 +161,17 @@ def fetch(count: int, seed: int = 0, living: bool = False) -> None:
         listed.append({"file": name, "boxes": sorted(boxes[photo_id], key=lambda b: b[2] * b[3], reverse=True)[:MOST]})
     MORE_LIST.write_text(json.dumps(listed))
     print(f"downloaded {len(names) - missing} photos ({missing} failed); {len(listed)} extra photos in all")
-    fetch_listed()  # on a fresh machine the photos listed earlier are not here yet either
+    fetch_listed(store)  # on a fresh machine the photos listed earlier are not here yet either
 
 
-def shrink(split: str, listed: list[dict], folder: Path) -> None:
-    """Save photos at STORE x STORE with their boxes, as two arrays."""
-    photo_path, box_path = paths(split)
-    photos = np.zeros((len(listed), STORE, STORE, 3), dtype=np.uint8)
+def shrink(split: str, listed: list[dict], folder: Path, store: int = STORE) -> None:
+    """Save photos at store x store pixels with their boxes, as two arrays."""
+    photo_path, box_path = paths(split, store)
+    photos = np.zeros((len(listed), store, store, 3), dtype=np.uint8)
     boxes = np.full((len(listed), MOST, 5), -1, dtype=np.float32)  # -1 marks "no box in this slot"
     for n, item in enumerate(listed):
         with Image.open(folder / item["file"]) as im:
-            photos[n] = np.asarray(im.convert("RGB").resize((STORE, STORE), Image.Resampling.BILINEAR))
+            photos[n] = np.asarray(im.convert("RGB").resize((store, store), Image.Resampling.BILINEAR))
         boxes[n, : len(item["boxes"])] = item["boxes"]
     np.save(photo_path, photos)
     np.save(box_path, boxes)
@@ -180,21 +195,24 @@ def listing() -> dict[str, list[dict]]:
     return split
 
 
-def paths(split: str) -> tuple[Path, Path]:
-    return data.CACHE / f"finder_{split}_{STORE}_photos.npy", data.CACHE / f"finder_{split}_boxes.npy"
+def paths(split: str, store: int = STORE) -> tuple[Path, Path]:
+    """The photos (one file per stored size) and their boxes (the same whatever the size: they are shares of the photo)."""
+    return data.CACHE / f"finder_{split}_{store}_photos.npy", data.CACHE / f"finder_{split}_boxes.npy"
 
 
-def prepare() -> None:
+def prepare(store: int = STORE) -> None:
     for split, listed in listing().items():
-        shrink(split, listed, boxed.COCO / "val2017")
+        shrink(split, listed, boxed.COCO / "val2017", store)
 
 
-def load(split: str) -> tuple[np.ndarray, np.ndarray]:
-    photo_path, box_path = paths(split)
+def load(split: str, store: int = STORE) -> tuple[np.ndarray, np.ndarray]:
+    photo_path, box_path = paths(split, store)
+    if not photo_path.exists():
+        raise SystemExit(f"{photo_path.name} is not there yet: run  python -m finder.train_own --prepare --size <the finder's size>")
     return np.load(photo_path, mmap_mode="r"), np.load(box_path)
 
 
-def vary(photos: np.ndarray, boxes: np.ndarray, rng: np.random.Generator, dev: torch.device | None = None) -> tuple[torch.Tensor, np.ndarray]:
+def vary(photos: np.ndarray, boxes: np.ndarray, rng: np.random.Generator, dev: torch.device | None = None, size: int = own.SIZE) -> tuple[torch.Tensor, np.ndarray]:
     """Free extra variety for one batch: cut out a random part of each photo, mirror half of them.
 
     The boxes are moved to match. A thing whose centre falls outside the cut
@@ -204,14 +222,15 @@ def vary(photos: np.ndarray, boxes: np.ndarray, rng: np.random.Generator, dev: t
     a rented machine has few processor cores, and they would hold the card up.
     """
     pictures, boxes = [], boxes.copy()
+    store = photos.shape[1]  # the size the photos are kept at
     for n in range(len(photos)):
         w, h = rng.uniform(0.65, 1.0, size=2)
         left, top = rng.uniform(0, 1 - w), rng.uniform(0, 1 - h)
         flip = rng.random() < 0.5
-        x0, y0, x1, y1 = round(left * STORE), round(top * STORE), round((left + w) * STORE), round((top + h) * STORE)
+        x0, y0, x1, y1 = round(left * store), round(top * store), round((left + w) * store), round((top + h) * store)
         part = torch.from_numpy(np.ascontiguousarray(photos[n, y0:y1, x0:x1]))
         part = (part.to(dev) if dev is not None else part).permute(2, 0, 1)[None].float()
-        part = F.interpolate(part, size=(own.SIZE, own.SIZE), mode="bilinear", align_corners=False)
+        part = F.interpolate(part, size=(size, size), mode="bilinear", align_corners=False)
         pictures.append(part.flip(-1) if flip else part)
         b = boxes[n]
         l, r = (b[:, 0] - b[:, 2] / 2 - left) / w, (b[:, 0] + b[:, 2] / 2 - left) / w
@@ -228,14 +247,13 @@ def vary(photos: np.ndarray, boxes: np.ndarray, rng: np.random.Generator, dev: t
     return ((x / 255 - 0.5) / 0.25), boxes  # same scaling as cutout.data.to_model_input
 
 
-def targets(boxes: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
+def targets(boxes: np.ndarray, grid: int = own.GRID) -> tuple[torch.Tensor, torch.Tensor]:
     """Boxes -> (bright-dot grids, list of true centres).
 
     Three grids per photo: COCO's kinds, faces, other things. A grid is 1.0
     at each thing's centre cell and fades around it, more slowly for bigger
     things: nearly-right cells are punished less.
     """
-    grid = own.GRID
     ys, xs = np.mgrid[0:grid, 0:grid]
     heat = np.zeros((len(boxes), 3, grid, grid), dtype=np.float32)
     centres = []  # (photo number, cell y, cell x, width, height, kind)
@@ -304,7 +322,7 @@ def score(model, photos: np.ndarray, boxes: np.ndarray, picks: np.ndarray, dev: 
     for start in range(0, len(picks), 32):
         ids = np.sort(picks[start : start + 32])
         x = data.to_model_input(torch.from_numpy(np.ascontiguousarray(photos[ids])).to(dev))
-        x = F.interpolate(x, size=(own.SIZE, own.SIZE), mode="bilinear", align_corners=False)
+        x = F.interpolate(x, size=(model.size, model.size), mode="bilinear", align_corners=False)
         for guesses, truth in zip(own.read_boxes(model(x)), boxes[ids]):
             for group, tally in counts.items():
                 true_boxes = [(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2) for cx, cy, w, h, kind in truth if kind >= 0 and group_of(kind) == group]
@@ -341,23 +359,33 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--start-from", type=Path, default=None, help="one of our cut-out models, to borrow what it has learned")
     parser.add_argument("--limit", type=int, default=None, help="use only this many photos (quick trial)")
+    parser.add_argument("--backbone", choices=("efficientnet",), default=None, help="a test: borrow the finder's eyes from a model trained on ImageNet (finder/borrowed.py)")
+    parser.add_argument("--fresh-eyes", action="store_true", help="with --backbone: the same shape of model, but starting from nothing")
+    parser.add_argument("--size", type=int, default=own.SIZE, help="the picture size the finder sees (a multiple of 16). With --prepare, --fetch and --fetch-listed: store the photos for that size")
     parser.add_argument("--out", type=Path, default=data.ROOT / "runs" / "finder_224")  # never own.DEFAULT's folder: that is the finder in use
     args = parser.parse_args()
+    if args.size % 16:
+        raise SystemExit("--size must be a multiple of 16: the model halves the picture four times")
+    if args.backbone and (args.hint or args.start_from or args.carry_on):
+        raise SystemExit("--backbone starts a new kind of finder: it cannot be combined with --hint, --start-from or --carry-on")
+    if args.hint and args.size != own.SIZE:
+        raise SystemExit(f"--hint only works at {own.SIZE} pixels: Florence-2's grid would not line up with the finder's at another size")
+    store, grid = store_for(args.size), args.size // own.STRIDE
     if args.prepare:
-        prepare()
+        prepare(store)
         return
     if args.fetch_listed:
-        fetch_listed()
+        fetch_listed(store)
         return
     if args.fetch:
-        fetch(args.fetch, args.seed, args.living)
+        fetch(args.fetch, args.seed, args.living, store)
         return
 
     args.out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     dev = data.device()
-    photos, boxes = load("train")
+    photos, boxes = load("train", store)
     order = np.random.default_rng(args.seed).permutation(len(photos))
     n_held = max(1, int(len(order) * HELD_BACK))
     held, train = order[:n_held], order[n_held:]  # the held-back photos stay the same when more are added
@@ -372,8 +400,8 @@ def main() -> None:
         taught = teach.boxed_by_teacher("train")
         kinds = lessons[..., 4]
         print(f"Florence-2's lessons for {len(photos)} photos: {int((kinds == own.FACE).sum())} faces, {int((kinds == own.THING).sum())} other things")
-    if paths("more")[0].exists():
-        more_photos, more_boxes = load("more")
+    if paths("more", store)[0].exists():
+        more_photos, more_boxes = load("more", store)
         more_taught = np.zeros(len(more_photos), dtype=bool)
         if args.teacher and (boxed.COCO / "teacher_more.json").exists():
             lessons = teach.lessons("more")
@@ -399,7 +427,14 @@ def main() -> None:
     if args.limit:
         train = rng.permutation(train)[: args.limit]
 
-    model = own.Finder(outputs=own.OUTPUTS_EXTRA if args.teacher else own.OUTPUTS)
+    outputs = own.OUTPUTS_EXTRA if args.teacher else own.OUTPUTS
+    if args.backbone:
+        from . import borrowed
+
+        model = borrowed.Finder(outputs=outputs, size=args.size, pretrained=not args.fresh_eyes)
+        print(f"eyes: {borrowed.NAME}, {'starting from nothing' if args.fresh_eyes else 'as trained on ImageNet'}")
+    else:
+        model = own.Finder(outputs=outputs, size=args.size)
     if args.start_from:
         # The finder's U-Net part has the same layers as the cut-out model, so
         # all of that model's numbers fit. Only the finder's own last layer starts fresh.
@@ -422,6 +457,8 @@ def main() -> None:
     else:
         # A fresh finder starts out saying "no thing here" almost everywhere, which is nearly always true.
         torch.nn.init.constant_(model.head.bias[0], -2.2)
+        if args.teacher:
+            torch.nn.init.constant_(model.head.bias[own.OUTPUTS :], -2.2)
     model.to(dev)
     eyes = adapter = None
     learners = list(model.parameters())
@@ -436,13 +473,13 @@ def main() -> None:
         adapter = torch.nn.Sequential(torch.nn.Conv2d(wide, wide, 3, padding=1), torch.nn.ReLU(inplace=True), torch.nn.Conv2d(wide, eyes.NUMBERS, 1)).to(dev)
         learners += list(adapter.parameters())
     hint_weight = 0.0  # set from the two lessons' pulls at the first step
-    eye_layer = model.net.down[-1][-3].weight  # the last layer both lessons pass through: their pulls are compared here
+    eye_layer = model.net.down[-1][-3].weight if args.hint else None  # the last layer both lessons pass through: their pulls are compared here
     optimiser = torch.optim.Adam(learners, lr=args.lr)
     steps_per_epoch = math.ceil(len(train) / args.batch)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimiser, max_lr=args.lr, total_steps=args.epochs * steps_per_epoch, pct_start=0.1)
     print(
         f"device {dev} | {count_parameters(model) / 1e6:.2f}M parameters | {len(train)} photos to learn from, {n_held} held back | "
-        f"{own.SIZE} px, {own.GRID} x {own.GRID} grid | {steps_per_epoch} steps per pass",
+        f"{args.size} px, {grid} x {grid} grid | {steps_per_epoch} steps per pass",
         flush=True,
     )
 
@@ -453,7 +490,8 @@ def main() -> None:
     best, first = -1.0, 1
     last = args.out / "last.pt"
     kept = torch.load(last, map_location="cpu", weights_only=False) if args.resume and last.exists() and not args.probe else {}
-    plan = [args.epochs, steps_per_epoch, args.batch, args.lr] + ([args.hint] if args.hint else [])
+    plan = [args.epochs, steps_per_epoch, args.batch, args.lr] + ([args.hint] if args.hint else []) + ([f"{args.size} px"] if args.size != own.SIZE else [])
+    plan += [f"{args.backbone}{' fresh' if args.fresh_eyes else ''}"] if args.backbone else []
     if "optimiser" in kept:
         if kept["plan"] != plan:
             raise SystemExit(f"{last} was made with other settings (passes, photos, batch, lr): {kept['plan']}. Use the same ones, or another --out.")
@@ -477,8 +515,8 @@ def main() -> None:
         sums = {"total": 0.0, "centre": 0.0, "extra": 0.0, "size": 0.0, "kind": 0.0, "hint": 0.0}
         for step in range(steps_per_epoch):
             ids = np.sort(shuffled[step * args.batch : (step + 1) * args.batch])
-            x, b = vary(photos[ids], boxes[ids], rng, on_card)
-            heat, centres = targets(b)
+            x, b = vary(photos[ids], boxes[ids], rng, on_card, args.size)
+            heat, centres = targets(b, grid)
             optimiser.zero_grad(set_to_none=True)
             x = x.to(dev)
             with torch.autocast("cuda", dtype=torch.float16, enabled=half):
@@ -543,7 +581,9 @@ def main() -> None:
             both = (both + face_both) / 2
             faces = (f"  | faces: found {val['faces found']:.0%} of {val['faces']}, {val['faces right']:.0%} right"
                      f"  | other things: found {val['things found']:.0%} of {val['things']}, {val['things right']:.0%} right")
-        state = {"model": model.state_dict(), "size": own.SIZE, "epoch": epoch, "val": both}
+        state = {"model": model.state_dict(), "size": args.size, "epoch": epoch, "val": both}
+        if args.backbone:
+            state["backbone"] = args.backbone
         marker = ""
         if both > best:
             best = both

@@ -1,0 +1,31 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/reference_finder.py 640 320
+
+ustc-community/dfine-nano-coco: 3.77 million numbers
+
+shown the photo at 640 px (43 ms a photo on this Mac's graphics chip)
+its 5 surest boxes a photo: found 74% of things, 63% of its boxes right, 5.0 boxes per photo
+    small, 1 to 5% of the photo    found 59% of 776
+    medium, 5 to 20%               found 80% of 633
+    large, over 20%                found 92% of 429
+its 10 surest boxes a photo: found 86% of things, 48% of its boxes right, 10.0 boxes per photo
+    small, 1 to 5% of the photo    found 77% of 776
+    medium, 5 to 20%               found 90% of 633
+    large, over 20%                found 97% of 429
+boxes it is at least 0.3 sure of: found 88% of things, 59% of its boxes right, 7.4 boxes per photo
+    small, 1 to 5% of the photo    found 82% of 776
+    medium, 5 to 20%               found 90% of 633
+    large, over 20%                found 97% of 429
+
+shown the photo at 320 px (13 ms a photo on this Mac's graphics chip)
+its 5 surest boxes a photo: found 58% of things, 52% of its boxes right, 5.0 boxes per photo
+    small, 1 to 5% of the photo    found 37% of 776
+    medium, 5 to 20%               found 65% of 633
+    large, over 20%                found 84% of 429
+its 10 surest boxes a photo: found 65% of things, 35% of its boxes right, 9.9 boxes per photo
+    small, 1 to 5% of the photo    found 46% of 776
+    medium, 5 to 20%               found 73% of 633
+    large, over 20%                found 87% of 429
+boxes it is at least 0.3 sure of: found 61% of things, 57% of its boxes right, 4.6 boxes per photo
+    small, 1 to 5% of the photo    found 42% of 776
+    medium, 5 to 20%               found 68% of 633
+    large, over 20%                found 83% of 429

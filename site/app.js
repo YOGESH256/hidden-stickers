@@ -2,29 +2,41 @@
 /*
  * Hidden Stickers, running entirely in the browser.
  *
- * The same chain as pipeline/run.py, with our own three models:
+ * One photo in, several stickers out:
  *
- *   1. Find     finder.onnx  boxes the things in the photo        (finder/own.py)
- *   2. Cut out  cutter.onnx  keeps only the thing in each box     (cutout/train_boxed.py)
- *   3. Judge    judge.onnx   scores every sticker, best first     (judge/distil.py)
+ *   1. Find     dfine.onnx   boxes the things in the photo, in one look at 640 pixels.
+ *                            D-FINE nano, a ready-made finder (Apache 2.0), as its makers trained it.
+ *               yunet.onnx   boxes the faces. YuNet, a small ready-made face finder (MIT).
+ *   2. Cut out  cutter.onnx  keeps only the thing in each box     (ours: cutout/train_boxed.py)
+ *   3. Judge    judge.onnx   scores every sticker, best first     (ours: judge/distil.py)
  *   4. Finish   white edge, 512 x 512, WebP under 100 KB          (sticker/make.py)
  *
- * Finding is generous: many boxes, a lot of them junk. The judge sorts them,
- * the best few are shown as the gold row, and the rest wait under "show more".
+ * The judge sorts the stickers, the best few are shown as the gold row, and the rest
+ * wait under "show more".
+ *
+ * Until December 2026 the finder was our own (finder/own.py). It found about half of the
+ * things in photos it had not seen; D-FINE nano finds nearly nine in ten, in a fifth of the
+ * time. docs/JOURNEY.md tells how that was measured and what was tried first.
  *
  * The models are run by ONNX Runtime Web (the files in ort/). Nothing is
  * uploaded: the photo is read, cut and saved on this device.
  */
 
-const VERSION = "3"; // change when a model file changes, so browsers fetch the new one
+const VERSION = "4"; // change when a model file changes, so browsers fetch the new one
 
 // The same settings as the Python code. Keep the two in step.
 const SIZE = 512, MARGIN = 16, OUTLINE = 8, MAX_BYTES = 100000;            // sticker/make.py
-const FIND_SIZE = 224, GRID = 56, MOST = 30;                               // finder/own.py
-// Generous finding: speak up when less sure, and look at the whole photo and at four zoomed-in pieces of it.
-const GENEROUS_MARK = 0.2, EDGE = 0.02, SAME = 0.5;
-const WHOLE = [0, 0, 1, 1], PIECES = [[0, 0, 0.6, 0.6], [0.4, 0, 1, 0.6], [0, 0.4, 0.6, 1], [0.4, 0.4, 1, 1]];
+// D-FINE nano: the picture size it was trained at, its 300 guesses a photo, and how sure it must be of one for us to use it.
+// At 0.4 it finds 82% of the things in our exam photos with a quarter of the stickers junk; at 0.3, 84% with a third junk.
+const DFINE_SIZE = 640, DFINE_GUESSES = 300, DFINE_MARK = 0.4;
+// A box that has this share of its area inside a surer box of the same kind is a part of that thing, or the same thing again.
+const INSIDE = 0.7;
+// YuNet: its picture size, its pass mark, and how much two boxes on one face overlap.
+const YUNET_SIZE = 640, YUNET_MARK = 0.7, YUNET_SAME = 0.3;
 const LONGEST = 2048, MIN_SHARE = 0.008, MIN_SIDE = 96, SAME_BOX = 0.7;    // pipeline/run.py
+// The size limits are meant for the thing. A finder's box often comes out a little smaller than the thing,
+// so a box may fall this far short of them and still be kept (pipeline/run.py, BOX_SLACK).
+const BOX_SLACK = 0.85;
 const ROOM = 0.08, MIN_SUBJECT = 0.05, KEEP_SCORE = 0.5, SAME_STICKER = 0.6;
 const CUT_SIZE = 128;                                                       // cutout/boxed.py
 const JUDGE_SIZE = 256;                                                     // judge/distil.py
@@ -141,19 +153,21 @@ function loadModels(say) {
       ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
       let got = 0;
       const count = n => { got += n; say("Loading the models… " + (got / 1e6).toFixed(0) + " MB"); };
-      const [finderBytes, cutterBytes, judgeBytes, kinds] = await Promise.all([
-        fetchBytes("models/finder.onnx?v=" + VERSION, count),
+      const [dfineBytes, yunetBytes, cutterBytes, judgeBytes, kinds] = await Promise.all([
+        fetchBytes("models/dfine.onnx?v=" + VERSION, count),
+        fetchBytes("models/yunet.onnx?v=" + VERSION, count),
         fetchBytes("models/cutter.onnx?v=" + VERSION, count),
         fetchBytes("models/judge.onnx?v=" + VERSION, count),
-        fetch("models/kinds.json?v=" + VERSION).then(r => r.json()),
+        fetch("models/kinds.json?v=" + VERSION).then(r => r.json()), // the 80 kinds D-FINE nano knows (COCO's), in its order
       ]);
       say("Starting the models…");
       await paint();
       const options = { executionProviders: ["wasm"] };
-      const finder = await ort.InferenceSession.create(finderBytes, options);
+      const dfine = await ort.InferenceSession.create(dfineBytes, options);
+      const yunet = await ort.InferenceSession.create(yunetBytes, options);
       const cutter = await ort.InferenceSession.create(cutterBytes, options);
       const judge = await ort.InferenceSession.create(judgeBytes, options);
-      return { finder, cutter, judge, kinds };
+      return { dfine, yunet, cutter, judge, kinds };
     })();
     models.catch(() => { models = null; }); // a failed load can be tried again
   }
@@ -162,61 +176,63 @@ function loadModels(say) {
 
 // ---------- step 1: find ----------
 
-/* One look at one part of the photo. `view` is that part as shares of the
-   photo: [left, top, right, bottom]. Gives boxes as shares of the view. */
-async function look(photo, view, m) {
-  const W = photo.c.width, H = photo.c.height;
-  const left = Math.round(view[0] * W), top = Math.round(view[1] * H);
-  const small = resample(photo.c, left, top, Math.round(view[2] * W) - left, Math.round(view[3] * H) - top, FIND_SIZE, FIND_SIZE);
-  const out = (await m.finder.run({ picture: modelInput(small) })).answer.data;
-  const cells = GRID * GRID, kinds = m.kinds.length, found = [];
-  // The finder paints "is a thing centred here?" pictures. The first is for
-  // the 80 everyday kinds. A newer finder paints two more: faces, and other things.
-  const pictures = [{ at: 0, label: null, sort: "coco" }];
-  if (out.length >= (3 + kinds + 2) * cells) {
-    pictures.push({ at: (3 + kinds) * cells, label: "face", sort: "face" }, { at: (3 + kinds + 1) * cells, label: "thing", sort: "thing" });
-  }
-  for (const picture of pictures) for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
-    const i = y * GRID + x, here = out[picture.at + i];
-    if (squash(here) <= GENEROUS_MARK) continue;
-    // Counts only if no neighbouring cell is surer: one answer per thing.
-    let peak = true;
-    for (let dy = -1; dy <= 1 && peak; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const ny = y + dy, nx = x + dx;
-      if (ny >= 0 && ny < GRID && nx >= 0 && nx < GRID && out[picture.at + ny * GRID + nx] > here) { peak = false; break; }
-    }
-    if (!peak) continue;
+/* D-FINE nano's one look at the whole photo, squeezed to 640 x 640. It hands back 300 guesses:
+   for each, a score per kind and a box (centre, width, height as shares of the photo). */
+async function lookDfine(photo, m) {
+  const W = photo.c.width, H = photo.c.height, n = DFINE_SIZE * DFINE_SIZE;
+  const small = resample(photo.c, 0, 0, W, H, DFINE_SIZE, DFINE_SIZE);
+  const data = small.ctx.getImageData(0, 0, DFINE_SIZE, DFINE_SIZE).data, x = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) { x[i] = data[4 * i] / 255; x[n + i] = data[4 * i + 1] / 255; x[2 * n + i] = data[4 * i + 2] / 255; } // this finder wants plain 0..1
+  const out = await m.dfine.run({ picture: new ort.Tensor("float32", x, [1, 3, DFINE_SIZE, DFINE_SIZE]) });
+  const scores = out.scores.data, boxes = out.boxes.data, kinds = m.kinds.length, found = [];
+  for (let q = 0; q < DFINE_GUESSES; q++) {
     let kind = 0;
-    for (let k = 1; k < kinds; k++) if (out[(3 + k) * cells + i] > out[(3 + kind) * cells + i]) kind = k;
-    const cx = (x + 0.5) / GRID, cy = (y + 0.5) / GRID, w = squash(out[cells + i]), h = squash(out[2 * cells + i]);
-    found.push({
-      sure: squash(here), label: picture.label || m.kinds[kind], sort: picture.sort,
-      box: [Math.max(0, cx - w / 2), Math.max(0, cy - h / 2), Math.min(1, cx + w / 2), Math.min(1, cy + h / 2)],
-    });
+    for (let k = 1; k < kinds; k++) if (scores[q * kinds + k] > scores[q * kinds + kind]) kind = k;
+    const sure = squash(scores[q * kinds + kind]);
+    if (sure <= DFINE_MARK) continue;
+    const cx = boxes[4 * q], cy = boxes[4 * q + 1], w = boxes[4 * q + 2], h = boxes[4 * q + 3];
+    found.push({ sure, label: m.kinds[kind], box: [Math.max(0, cx - w / 2), Math.max(0, cy - h / 2), Math.min(1, cx + w / 2), Math.min(1, cy + h / 2)] });
   }
-  return found.sort((a, b) => b.sure - a.sure).slice(0, MOST);
+  return found;
 }
 
-/* The model only ever sees 224 pixels, so a small thing in the whole photo is
-   a blur; in a zoomed-in piece it is nearly twice as big. The whole photo is
-   still looked at, for the big things a piece would cut through. */
-async function find(photo, m, say) {
-  const W = photo.c.width, H = photo.c.height, views = [WHOLE, ...PIECES], found = [];
-  for (let n = 0; n < views.length; n++) {
-    say("Finding things… look " + (n + 1) + " of " + views.length); await paint();
-    const [l, t, r, b] = views[n];
-    for (const f of await look(photo, views[n], m)) {
-      const [bl, bt, br, bb] = f.box;
-      // A box touching an inside edge of a piece is a thing cut through: another view has it whole.
-      if ((bl < EDGE && l > 0) || (bt < EDGE && t > 0) || (br > 1 - EDGE && r < 1) || (bb > 1 - EDGE && b < 1)) continue;
-      found.push({ ...f, box: [l + bl * (r - l), t + bt * (b - t), l + br * (r - l), t + bb * (b - t)] });
+/* YuNet's faces. The photo is fitted into 640 x 640 without stretching; it wants blue, green, red at 0..255.
+   For each cell of three grids it gives "a face is centred near here" and that face's box. */
+async function lookYunet(photo, m) {
+  const W = photo.c.width, H = photo.c.height, k = YUNET_SIZE / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k), n = YUNET_SIZE * YUNET_SIZE;
+  const fitted = makeCanvas(YUNET_SIZE, YUNET_SIZE);
+  fitted.ctx.drawImage(resample(photo.c, 0, 0, W, H, w, h).c, 0, 0);
+  const data = fitted.ctx.getImageData(0, 0, YUNET_SIZE, YUNET_SIZE).data, x = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) { x[i] = data[4 * i + 2]; x[n + i] = data[4 * i + 1]; x[2 * n + i] = data[4 * i]; }
+  const out = await m.yunet.run({ input: new ort.Tensor("float32", x, [1, 3, YUNET_SIZE, YUNET_SIZE]) });
+  const found = [];
+  for (const stride of [8, 16, 32]) {
+    const cells = YUNET_SIZE / stride, cls = out["cls_" + stride].data, obj = out["obj_" + stride].data, box = out["bbox_" + stride].data;
+    for (let i = 0; i < cells * cells; i++) {
+      const sure = Math.sqrt(Math.min(1, Math.max(0, cls[i])) * Math.min(1, Math.max(0, obj[i])));
+      if (sure <= YUNET_MARK) continue;
+      const cx = (i % cells + box[4 * i]) * stride, cy = (Math.floor(i / cells) + box[4 * i + 1]) * stride, bw = Math.exp(box[4 * i + 2]) * stride, bh = Math.exp(box[4 * i + 3]) * stride;
+      found.push({ sure, label: "face", box: [Math.max(0, (cx - bw / 2) / w), Math.max(0, (cy - bh / 2) / h), Math.min(1, (cx + bw / 2) / w), Math.min(1, (cy + bh / 2) / h)] });
     }
   }
-  // The same thing is seen in more than one view, often under two names
-  // ("cat" in one, "dog" in another): keep the surest box of each.
+  const kept = []; // of the boxes on one face, the surest
+  for (const f of found.sort((a, b) => b.sure - a.sure)) if (!kept.some(other => overlap(other.box, f.box) >= YUNET_SAME)) kept.push(f);
+  return kept;
+}
+
+/* Things from D-FINE nano, faces from YuNet. Boxes in the photo's own pixels, the surest first. */
+async function find(photo, m, say) {
+  const W = photo.c.width, H = photo.c.height;
+  say("Finding things…"); await paint();
+  const found = await lookDfine(photo, m);
+  say("Finding faces…"); await paint();
+  found.push(...await lookYunet(photo, m));
   const kept = [];
   for (const f of found.sort((a, b) => b.sure - a.sure)) {
-    if (!kept.some(k => k.sort === f.sort && overlap(k.box, f.box) >= SAME)) kept.push(f);
+    // A box that lies mostly inside a surer box of the same kind is a part of that thing, or the same thing again.
+    const part = f.label !== "face" && kept.some(k => k.label === f.label &&
+      area([Math.max(f.box[0], k.box[0]), Math.max(f.box[1], k.box[1]), Math.min(f.box[2], k.box[2]), Math.min(f.box[3], k.box[3])]) >= INSIDE * area(f.box));
+    if (!part) kept.push(f);
   }
   return kept.map(f => ({ sure: f.sure, label: f.label, box: [Math.round(f.box[0] * W), Math.round(f.box[1] * H), Math.round(f.box[2] * W), Math.round(f.box[3] * H)] }));
 }
@@ -227,7 +243,7 @@ function filterRegions(regions, W, H) {
   const kept = [];
   for (const region of [...regions].sort((a, b) => area(a.box) - area(b.box))) {
     const [l, t, r, b] = region.box;
-    if (Math.min(r - l, b - t) < MIN_SIDE || area(region.box) < MIN_SHARE * W * H) continue;
+    if (Math.min(r - l, b - t) < MIN_SIDE * BOX_SLACK || area(region.box) < MIN_SHARE * BOX_SLACK * BOX_SLACK * W * H) continue;
     if (kept.some(other => overlap(region.box, other.box) >= SAME_BOX)) continue;
     kept.push(region);
   }
@@ -549,7 +565,7 @@ async function makeStickers(file, say) {
       const tidied = await clock("finish", async () => tidy(alpha, frame[2] - frame[0], frame[3] - frame[1]));
       const sticker = tidied && await clock("finish", async () => finish(photo, frame, tidied));
       if (!sticker) continue;
-      candidates.push({ label: region.label, box: region.box, sticker, ground: ground(tidied, frame, W, H), alpha: tidied, frame });
+      candidates.push({ label: region.label, box: region.box, sure: region.sure, sticker, ground: ground(tidied, frame, W, H), alpha: tidied, frame });
     }
   };
   await cutAll(regions);
@@ -559,7 +575,7 @@ async function makeStickers(file, say) {
     if (seen.some(other => overlap(face.box, other) >= 0.5)) continue; // the same face boxed twice
     seen.push(face.box);
     const made = await clock("finish", async () => head(photo, face, people, W, H));
-    if (made) candidates.push(made); else ownerless.push(face);
+    if (made) candidates.push({ ...made, sure: face.sure }); else ownerless.push(face);
   }
   await cutAll(filterRegions(ownerless, W, H));
 
@@ -567,8 +583,11 @@ async function makeStickers(file, say) {
     say("Judging " + (n + 1) + " of " + candidates.length + "…"); await paint();
     candidates[n].score = await clock("judge", () => judge(candidates[n].sticker, m));
   }
-  candidates.sort((a, b) => b.score - a.score);
-  // Of stickers showing nearly the same part of the photo, the better one stays.
+  // Of stickers showing nearly the same part of the photo, the better one stays. "Better" is the judge's score
+  // times how sure the finder was of the box: a vague box round a thing and its surroundings
+  // can make a sticker the judge likes, and a sure box round the thing itself should still win.
+  const worth = c => c.score * c.sure;
+  candidates.sort((a, b) => worth(b) - worth(a));
   const unique = [], repeats = [];
   for (const candidate of candidates) {
     const repeat = unique.some(other => {
@@ -579,6 +598,7 @@ async function makeStickers(file, say) {
     if (repeat) repeats.push({ label: candidate.label, box: candidate.box, score: candidate.score }); else unique.push(candidate);
   }
   // Best first. The gold row is the best few the judge is happy with; the rest wait under "show more".
+  unique.sort((a, b) => b.score - a.score);
   const stickers = [];
   for (const candidate of unique) {
     say("Finishing " + (stickers.length + 1) + " of " + unique.length + "…");

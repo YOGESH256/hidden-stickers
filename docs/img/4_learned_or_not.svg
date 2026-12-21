@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="324" viewBox="0 0 820 324" role="img" aria-label="Has the finder learned its own lessons?">
+<rect width="820" height="324" fill="#ffffff"/>
+<text x="14.0" y="26.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Has the finder learned its own lessons?</text>
+<text x="14.0" y="45.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Found with the 5 surest boxes: on 500 photos the finder was trained on, and on the 500 exam photos it never saw.</text>
+<rect x="14" y="58" width="11" height="11" rx="2" fill="#1b64be"/>
+<text x="30.0" y="68.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">photos it was trained on</text>
+<rect x="208.0" y="58" width="11" height="11" rx="2" fill="#84b9f3"/>
+<text x="224.0" y="68.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">exam photos, never seen</text>
+<rect x="395.5" y="58" width="11" height="11" rx="2" fill="#f47230"/>
+<text x="411.5" y="68.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">D-FINE nano</text>
+<line x1="311.0" y1="82" x2="311.0" y2="254" stroke="#c2c2c2" stroke-width="1"/>
+<text x="311.0" y="270.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">0%</text>
+<line x1="422.2" y1="82" x2="422.2" y2="254" stroke="#e7e7e7" stroke-width="1"/>
+<text x="422.2" y="270.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">25%</text>
+<line x1="533.5" y1="82" x2="533.5" y2="254" stroke="#e7e7e7" stroke-width="1"/>
+<text x="533.5" y="270.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">50%</text>
+<line x1="644.8" y1="82" x2="644.8" y2="254" stroke="#e7e7e7" stroke-width="1"/>
+<text x="644.8" y="270.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">75%</text>
+<line x1="756.0" y1="82" x2="756.0" y2="254" stroke="#e7e7e7" stroke-width="1"/>
+<text x="756.0" y="270.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">100%</text>
+<text x="301.0" y="109.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Our finder (about 100 passes over its photos)</text>
+<path d="M311.0,91.0 h267.4 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-267.4 z" fill="#1b64be"/>
+<text x="588.5" y="101.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">61%</text>
+<path d="M311.0,106.0 h227.4 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-227.4 z" fill="#84b9f3"/>
+<text x="548.4" y="116.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">52%</text>
+<text x="301.0" y="151.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Colab run 1 (3 times more photos, 30 passes)</text>
+<path d="M311.0,133.0 h258.6 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-258.6 z" fill="#1b64be"/>
+<text x="579.5" y="143.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">59%</text>
+<path d="M311.0,148.0 h236.3 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-236.3 z" fill="#84b9f3"/>
+<text x="557.3" y="158.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">54%</text>
+<text x="301.0" y="193.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Borrowed eyes (10 passes)</text>
+<path d="M311.0,175.0 h227.4 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-227.4 z" fill="#1b64be"/>
+<text x="548.4" y="185.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">52%</text>
+<path d="M311.0,190.0 h227.4 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-227.4 z" fill="#84b9f3"/>
+<text x="548.4" y="200.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">52%</text>
+<text x="301.0" y="235.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">D-FINE nano, on the exam, for scale</text>
+<path d="M311.0,232.0 h325.3 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-325.3 z" fill="#f47230"/>
+<text x="646.3" y="242.5" font-size="11" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">74%</text>
+<text x="14.0" y="294.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Even on photos it studied a hundred times our finder finds 6 in 10. Yet it can learn 200 photos by heart (63% to 98% in 30 passes):</text>
+<text x="14.0" y="310.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">the model can learn; the way it was taught, and how little, held it back.</text>
+</svg>

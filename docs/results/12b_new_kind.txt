@@ -1,0 +1,26 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/dfine_new_kind.py searchers all all-gentle   (second run: the 80 kinds marked against COCO's true boxes)
+
+[transformers] You passed `num_labels=81` which is incompatible to the `id2label` map of length `80`.
+
+[transformers] [1mDFineForObjectDetection LOAD REPORT[0m from: ustc-community/dfine-nano-coco
+Key                                        | Status   |                                                                                         
+-------------------------------------------+----------+-----------------------------------------------------------------------------------------
+model.decoder.class_embed.{0, 1, 2}.weight | MISMATCH | Reinit due to size mismatch - ckpt: torch.Size([80, 128]) vs model:torch.Size([81, 128])
+model.denoising_class_embed.weight         | MISMATCH | Reinit due to size mismatch - ckpt: torch.Size([81, 128]) vs model:torch.Size([82, 128])
+model.decoder.class_embed.{0, 1, 2}.bias   | MISMATCH | Reinit due to size mismatch - ckpt: torch.Size([80]) vs model:torch.Size([81])          
+model.enc_score_head.weight                | MISMATCH | Reinit due to size mismatch - ckpt: torch.Size([80, 128]) vs model:torch.Size([81, 128])
+model.enc_score_head.bias                  | MISMATCH | Reinit due to size mismatch - ckpt: torch.Size([80]) vs model:torch.Size([81])          
+
+Notes:
+- MISMATCH:	ckpt weights were loaded, but they did not match the original empty weight shapes.
+50 photos to learn by heart, 129 faces on them (YuNet's, 20 px or wider), 460 COCO boxes | 25 passes, 5 photos at a time | on cpu
+  before any teaching                faces boxed: 0 of 129 (0%); 0 face boxes drawn, 0 of them on a face | the 80 kinds: 342 of 460 of COCO's boxes found with the right name (74%; before teaching 342), 984 boxes drawn, 445 of them right
+scripts/diagnostics/dfine_new_kind.py:167: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /Users/runner/work/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:821.)
+  total += float(out.loss)
+way 'searchers': 1.23 million numbers free to change | loss 18.0 -> 16.2 | 3.4 min (164 ms a photo)
+  after teaching, way 'searchers'    faces boxed: 72 of 129 (56%); 292 face boxes drawn, 118 of them on a face | the 80 kinds: 425 of 460 of COCO's boxes found with the right name (92%; before teaching 342), 802 boxes drawn, 470 of them right
+way 'all': 3.77 million numbers free to change | loss 18.3 -> 13.1 | 8.4 min (405 ms a photo)
+  after teaching, way 'all'          faces boxed: 118 of 129 (91%); 584 face boxes drawn, 499 of them on a face | the 80 kinds: 451 of 460 of COCO's boxes found with the right name (98%; before teaching 342), 566 boxes drawn, 491 of them right
+way 'all-gentle': 3.77 million numbers free to change | loss 17.9 -> 14.8 | 7.9 min (377 ms a photo)
+  after teaching, way 'all-gentle'   faces boxed: 94 of 129 (73%); 498 face boxes drawn, 317 of them on a face | the 80 kinds: 441 of 460 of COCO's boxes found with the right name (96%; before teaching 342), 719 boxes drawn, 494 of them right

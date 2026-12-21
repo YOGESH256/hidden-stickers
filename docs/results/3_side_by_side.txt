@@ -1,0 +1,26 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/side_by_side.py
+
+scripts/diagnostics/side_by_side.py:36: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /Users/runner/work/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:214.)
+  x = torch.from_numpy(np.asarray(image.resize((640, 640), Image.Resampling.BILINEAR))).to(dev).permute(2, 0, 1)[None].float() / 255
+01_000000015338.jpg: 3 true things
+02_000000024610.jpg: 6 true things
+03_000000048924.jpg: 3 true things
+04_000000108440.jpg: 1 true things
+05_000000161875.jpg: 1 true things
+06_000000177489.jpg: 6 true things
+07_000000291619.jpg: 2 true things
+08_000000292488.jpg: 1 true things
+09_000000324258.jpg: 5 true things
+10_000000334309.jpg: 5 true things
+11_000000357567.jpg: 1 true things
+12_000000365095.jpg: 1 true things
+13_000000368900.jpg: 3 true things
+14_000000376307.jpg: 14 true things
+15_000000433774.jpg: 2 true things
+16_000000468501.jpg: 6 true things
+17_000000479732.jpg: 3 true things
+18_000000525322.jpg: 2 true things
+19_000000540502.jpg: 2 true things
+20_000000562243.jpg: 2 true things
+on these 20 photos: ours, one look found 30 of 69, ours, as the app found 47 of 69, D-FINE nano found 59 of 69
+saved in runs/diagnostics/side_by_side

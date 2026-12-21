@@ -1,0 +1,16 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/dfine_browser/recall.py
+500 exam photos, 1838 true things | browser: HeadlessChrome/159.0.0.0 Safari/537.36 | WASM, 4 threads | file dfine_n_640_32.onnx
+
+
+PYTHON (PyTorch, photo shrunk by Python's picture library): the number we had
+  PyTorch                              pass mark 0.3: found 88.2%, 58.5% of boxes right, 7.4 boxes a photo (small 81.6%, medium 90.2%, large 97.2%) | its 5 surest: found 74.0%
+
+BROWSER (ONNX Runtime Web), by the way the photo is shrunk to 640 x 640:
+  canvas, high                         pass mark 0.3: found 88.3%, 59.0% of boxes right, 7.4 boxes a photo (small 81.7%, medium 90.4%, large 97.2%) | its 5 surest: found 74.2%
+      +0.1 points on found against Python | shrinking takes 5.1 ms a photo
+  canvas, low                          pass mark 0.3: found 88.3%, 58.7% of boxes right, 7.3 boxes a photo (small 81.4%, medium 90.5%, large 97.4%) | its 5 surest: found 73.7%
+      +0.1 points on found against Python | shrinking takes 3.1 ms a photo
+  canvas, in steps as the app does     pass mark 0.3: found 88.3%, 59.0% of boxes right, 7.4 boxes a photo (small 81.7%, medium 90.4%, large 97.2%) | its 5 surest: found 74.2%
+      +0.1 points on found against Python | shrinking takes 5.3 ms a photo
+  our own sums, as Python does         pass mark 0.3: found 88.1%, 58.7% of boxes right, 7.3 boxes a photo (small 81.3%, medium 90.2%, large 97.2%) | its 5 surest: found 74.1%
+      -0.1 points on found against Python | shrinking takes 13.7 ms a photo

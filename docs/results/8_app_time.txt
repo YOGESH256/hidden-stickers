@@ -1,0 +1,7 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/dfine_browser/app_time.py
+20 test photos, headless Chrome, WASM. Times are the app's own clock, in ms per photo (middle of the 20).
+                                                             find    cut  judge  finish   save  whole run  things found  stickers  threads
+live app: our finder, five looks                              592    187    212      66     76       1211          15.2       3.5        4
+test copy: D-FINE nano, faces from our finder (one look)      224    127    217      50     56        736          19.2       3.5        4
+test copy: D-FINE nano, faces from YuNet                      112    126    180      48     50        597          19.5       3.5        4
+test copy: D-FINE nano, no faces                              102    130    184      43     40        510          18.9       3.2        4

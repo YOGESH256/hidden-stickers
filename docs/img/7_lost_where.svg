@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="242" viewBox="0 0 820 242" role="img" aria-label="Boxed, but no good sticker: where 161 things were lost">
+<rect width="820" height="242" fill="#ffffff"/>
+<text x="14.0" y="26.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Boxed, but no good sticker: where 161 things were lost</text>
+<text x="14.0" y="45.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">Our own finder and cutter, 999 things in the exam photos. 731 got a box, 570 of those a good sticker, 161 did not.</text>
+<line x1="330.0" y1="58" x2="330.0" y2="190" stroke="#c2c2c2" stroke-width="1"/>
+<text x="330.0" y="206.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">0</text>
+<line x1="436.5" y1="58" x2="436.5" y2="190" stroke="#e7e7e7" stroke-width="1"/>
+<text x="436.5" y="206.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">20</text>
+<line x1="543.0" y1="58" x2="543.0" y2="190" stroke="#e7e7e7" stroke-width="1"/>
+<text x="543.0" y="206.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">40</text>
+<line x1="649.5" y1="58" x2="649.5" y2="190" stroke="#e7e7e7" stroke-width="1"/>
+<text x="649.5" y="206.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">60</text>
+<line x1="756.0" y1="58" x2="756.0" y2="190" stroke="#e7e7e7" stroke-width="1"/>
+<text x="756.0" y="206.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">80</text>
+<text x="320.0" y="80.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">The cutter failed on the finder's rough box (fine on an exact one)</text>
+<path d="M330.0,67.0 h347.4 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-347.4 z" fill="#257de0"/>
+<text x="687.5" y="80.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">66</text>
+<text x="320.0" y="112.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">A right box was thrown away for being a few pixels 'too small'</text>
+<path d="M330.0,99.0 h278.2 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-278.2 z" fill="#257de0"/>
+<text x="618.2" y="112.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">53</text>
+<text x="320.0" y="144.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">The cutter failed even on an exact box</text>
+<path d="M330.0,131.0 h209.0 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-209.0 z" fill="#257de0"/>
+<text x="549.0" y="144.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">40</text>
+<text x="320.0" y="176.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">The tidy-up spoiled a good cut-out</text>
+<path d="M330.0,163.0 h6.7 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-6.7 z" fill="#257de0"/>
+<text x="346.6" y="176.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">2</text>
+<text x="14.0" y="230.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal" font-family="system-ui, -apple-system, Segoe UI, sans-serif">The second row was a flaw in our own code: the size limit was meant for the thing, but was applied to the finder's box. Now fixed.</text>
+</svg>

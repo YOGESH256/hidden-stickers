@@ -1,0 +1,26 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/dfine_new_kind.py
+
+[transformers] You passed `num_labels=81` which is incompatible to the `id2label` map of length `80`.
+
+[transformers] [1mDFineForObjectDetection LOAD REPORT[0m from: ustc-community/dfine-nano-coco
+Key                                        | Status   |                                                                                         
+-------------------------------------------+----------+-----------------------------------------------------------------------------------------
+model.decoder.class_embed.{0, 1, 2}.weight | MISMATCH | Reinit due to size mismatch - ckpt: torch.Size([80, 128]) vs model:torch.Size([81, 128])
+model.enc_score_head.weight                | MISMATCH | Reinit due to size mismatch - ckpt: torch.Size([80, 128]) vs model:torch.Size([81, 128])
+model.decoder.class_embed.{0, 1, 2}.bias   | MISMATCH | Reinit due to size mismatch - ckpt: torch.Size([80]) vs model:torch.Size([81])          
+model.denoising_class_embed.weight         | MISMATCH | Reinit due to size mismatch - ckpt: torch.Size([81, 128]) vs model:torch.Size([82, 128])
+model.enc_score_head.bias                  | MISMATCH | Reinit due to size mismatch - ckpt: torch.Size([80]) vs model:torch.Size([81])          
+
+Notes:
+- MISMATCH:	ckpt weights were loaded, but they did not match the original empty weight shapes.
+50 photos to learn by heart, 129 faces on them (YuNet's, 20 px or wider), 460 COCO boxes | 25 passes, 5 photos at a time | on cpu
+  before any teaching                faces boxed: 0 of 129 (0%); 0 face boxes drawn, 0 of them on a face | the 80 kinds: 984 of 984 of its earlier boxes still there (100%), 984 boxes now
+scripts/diagnostics/dfine_new_kind.py:160: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /Users/runner/work/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:821.)
+  total += float(out.loss)
+way 'names': 0.05 million numbers free to change | loss 18.1 -> 17.9 | 3.4 min (161 ms a photo)
+  after teaching, way 'names'        faces boxed: 0 of 129 (0%); 0 face boxes drawn, 0 of them on a face | the 80 kinds: 984 of 984 of its earlier boxes still there (100%), 984 boxes now
+way 'searchers': 1.23 million numbers free to change | loss 17.9 -> 16.2 | 3.4 min (162 ms a photo)
+  after teaching, way 'searchers'    faces boxed: 76 of 129 (59%); 319 face boxes drawn, 135 of them on a face | the 80 kinds: 466 of 984 of its earlier boxes still there (47%), 827 boxes now
+way 'all': 3.77 million numbers free to change | loss 18.5 -> 13.0 | 7.5 min (360 ms a photo)
+  after teaching, way 'all'          faces boxed: 111 of 129 (86%); 461 face boxes drawn, 383 of them on a face | the 80 kinds: 273 of 984 of its earlier boxes still there (28%), 566 boxes now

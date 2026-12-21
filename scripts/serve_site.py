@@ -1,6 +1,8 @@
 """Serve the browser version (site/) on this computer, for trying it before it is deployed.
 
     uv run python scripts/serve_site.py            # then open http://localhost:8010
+    uv run python scripts/serve_site.py --site site_dfine --port 8012     # a test copy of the app
+    uv run python scripts/serve_site.py --site site_dfine --port 8012 --lan   # ... reachable from a phone on the same Wi-Fi
 
 It sends the same two headers as site/_headers does on Cloudflare, which let
 the browser use several processor cores.
@@ -45,12 +47,15 @@ TEST_SCRIPT = """<script>
 
 class Handler(SimpleHTTPRequestHandler):
     test_dir: Path | None = None
+    site: Path = SITE
+    keep: bool = False  # let the browser keep model and runtime files, as site/_headers does on Cloudflare
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs": "text/javascript", ".wasm": "application/wasm", ".onnx": "application/octet-stream"}
 
     def end_headers(self) -> None:
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
-        self.send_header("Cache-Control", "no-store")
+        kept = self.keep and urlparse(self.path).path.startswith(("/models/", "/ort/"))
+        self.send_header("Cache-Control", "public, max-age=31536000, immutable" if kept else "no-store")
         super().end_headers()
 
     def send_bytes(self, body: bytes, kind: str) -> None:
@@ -63,7 +68,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         url = urlparse(self.path)
         if self.test_dir and url.path == "/" and "test" in parse_qs(url.query):
-            page = (SITE / "index.html").read_text().replace("</body>", TEST_SCRIPT + "</body>")
+            page = (self.site / "index.html").read_text().replace("</body>", TEST_SCRIPT + "</body>")
             self.send_bytes(page.encode(), "text/html; charset=utf-8")
         elif self.test_dir and url.path.startswith("/photos/"):
             name = url.path[len("/photos/") :]
@@ -97,10 +102,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Serve site/ locally")
     parser.add_argument("--port", type=int, default=8010)
     parser.add_argument("--test-dir", type=Path, default=None)
+    parser.add_argument("--site", type=Path, default=SITE, help="the folder to serve (default site/; site_dfine/ is a test copy)")
+    parser.add_argument("--keep", action="store_true", help="let the browser keep the model files between visits, as the real site does (default: fetch everything afresh, for development)")
+    parser.add_argument("--lan", action="store_true", help="also answer other devices on this network, such as a phone (default: this computer only)")
     args = parser.parse_args()
-    Handler.test_dir = args.test_dir
+    Handler.test_dir, Handler.site, Handler.keep = args.test_dir, args.site.resolve(), args.keep
     print(f"open http://localhost:{args.port}  (Ctrl+C to stop)", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", args.port), partial(Handler, directory=str(SITE))).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0" if args.lan else "127.0.0.1", args.port), partial(Handler, directory=str(Handler.site))).serve_forever()
 
 
 if __name__ == "__main__":
