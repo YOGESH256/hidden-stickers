@@ -4,7 +4,50 @@ on devices, several tries, then this. Every number comes from docs/JOURNEY.md an
 docs/TEACHING_FACES.md. Edit freely; the notes at the bottom say what is safe to change.
 
 =====================================================================
-VERSION 1: TECHNICAL, EVERY APPROACH NAMED (about 489 words, 2724 of LinkedIn's 3,000 characters)
+VERSION 1: IN BETWEEN, THE ONE TO POST (about 426 words, 2264 characters)
+Every approach is named, in plain words. Only D-FINE, Florence-2 and LoRA keep their names.
+=====================================================================
+
+Can useful AI run on your own device, with no server?
+
+I kept wondering how far small open-source models go on a laptop or a phone when nothing is sent to a server. So I built one thing end to end: one photo in, WhatsApp stickers out, all in the browser. Your photo never leaves your device.
+
+Try it: https://hidden-stickers.pages.dev
+
+Three small models, about 41 MB together: one finds the things and faces in the photo, one cuts each of them out, one ranks the stickers.
+
+What I tried, in order:
+
+1. My own models, trained from scratch on a MacBook
+The cut-outs worked. The finder was the weak part: on 500 photos it had never seen, it found about half of the things.
+
+2. Six ideas to fix the finder
+Three times more training photos. A big model (Florence-2) as a teacher. A second teacher. A fairer way of marking box sizes. Larger input pictures. A pretrained backbone. Some I ran, some I dropped when the numbers said no. The best gained 2 points.
+
+3. Checks instead of a seventh idea
+Could the model memorise 200 photos? Yes, 98%. Had it learned its own training photos? Only 6 in 10. So the design was fine. It had seen far too little: under 1 million photo views, where published small detectors get 16 to 35 million.
+
+4. An open-source model on the same exam
+D-FINE nano, half the size of mine, found 74% where mine found 52%. I switched. Good stickers went from 61 to 78 in every 100 things, and time per photo from 1.2 s to 0.6 s.
+
+5. Teaching it something new
+It knew 80 kinds of thing and no faces. I fine-tuned it on 9,065 photos to add faces as an 81st kind, keeping the old kinds in every lesson so it would not forget them. It learned faces well. It still lost about 1.5 in every 100 of the things it used to find.
+
+6. LoRA
+The same lesson with the original weights frozen and small add-ons trained beside them. Faces as good, the same loss. Switching the method did not fix it, and I am still finding out what will.
+
+What I took away:
+- Build the exam before the model.
+- Try the open-source model on your own exam before trying to beat it.
+- When something fails, find out why before the next idea.
+
+If you have taught a detector a new class without it forgetting the old ones, I would like to hear how.
+
+#OnDeviceAI #OpenSource #ComputerVision
+
+
+=====================================================================
+VERSION 2: TECHNICAL, EVERY APPROACH NAMED (about 489 words, 2724 of LinkedIn's 3,000 characters)
 =====================================================================
 
 Can useful AI run on your own device, with no server?
@@ -54,7 +97,7 @@ If you have added a class to a detector without losing the old ones, I would lik
 
 
 =====================================================================
-VERSION 2: THE STORY, LESS TECHNICAL (about 340 words)
+VERSION 3: THE STORY, LESS TECHNICAL (about 340 words)
 =====================================================================
 
 Can useful AI run on your own device, with no server?
@@ -93,7 +136,7 @@ If you have added a new class to a detector without losing the old ones, I would
 
 
 =====================================================================
-VERSION 3: SHORT (about 140 words)
+VERSION 4: SHORT (about 140 words)
 =====================================================================
 
 I wanted to know how far small open-source models go on a device, with no server.
