@@ -292,6 +292,8 @@ dropped, YuNet's pass mark 0.7.
 
 ## 12. What we are doing next: teaching D-FINE nano a new kind
 
+**The full record of this work, with code, every result and every mistake, is in [TEACHING_FACES.md](TEACHING_FACES.md).** What follows here is the plan as it stood before the first run.
+
 The aim is not to remove a 0.23 MB face finder. It is to learn to teach
 D-FINE nano a kind of thing it does not know. "Face" is the practice case,
 because there is a free teacher (YuNet), a clear target, and nothing lost if
