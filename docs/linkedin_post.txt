@@ -4,7 +4,44 @@ on devices, several tries, then this. Every number comes from docs/JOURNEY.md an
 docs/TEACHING_FACES.md. Edit freely; the notes at the bottom say what is safe to change.
 
 =====================================================================
-VERSION 1: IN BETWEEN, THE ONE TO POST (about 426 words, 2264 characters)
+VERSION 1: THE FULL THING, THE ONE TO POST (about 493 words, 2666 of LinkedIn's 3,000 characters)
+Cutter, judge and finder, every approach named.
+=====================================================================
+
+Can useful AI run on your own device, with no server?
+
+I kept wondering how far small open-source models go on a laptop or a phone when nothing is sent to a server. So I built one thing end to end: one photo in, WhatsApp stickers out, all in the browser. Your photo never leaves your device.
+
+Try it: https://hidden-stickers.pages.dev
+
+Three small models, about 41 MB, run on ONNX Runtime Web: a finder, a cutter and a judge.
+
+THE CUTTER (mine, trained from scratch on a MacBook)
+A small U-Net. First on pets only, then on pets, objects and people. It could not be told which thing to cut, so I gave it the box as a 4th input channel and trained it on COCO outlines. Then I jittered the boxes during training, because real boxes are never exact. Good cut-outs from rough boxes went from 62% to 80%.
+
+THE JUDGE (mine, taught by a bigger model)
+I labelled 690 stickers good or bad by hand. A scorer on Florence-2's frozen encoder learned from them and then scored 3,500 more. A small network was distilled from those scores, so Florence-2 is never shipped. It ranks a good sticker above a bad one about 8 times in 10, and it is the next thing I want to improve.
+
+THE FINDER (where most of the work went)
+1. My own: the U-Net's encoder with a CenterNet-style head. On 500 held-out COCO photos it found about half of the things.
+2. Six ideas to fix it: 3x the photos, feature distillation from Florence-2, a probe of DINOv2 as a second teacher, an IoU-style box loss, input size 224 to 320, a pretrained EfficientNet-B0 backbone. The best gained 2 points.
+3. Sanity checks: it could memorise 200 photos (98%), yet had learned only 6 in 10 of its own training photos. Under-trained, not badly designed.
+4. D-FINE nano, open source and half the size, on the same exam: 74% found against my 52%. I switched. Good stickers went from 61 to 78 per 100 things, time per photo from 1.2 s to 0.6 s. Exported in FP32, because FP16 shifted its confidence scores.
+5. It knew 80 classes and no faces. I added an 81st output, used YuNet's face boxes on 9,065 COCO photos as labels, and fine-tuned every weight. Faces matched YuNet. The old classes lost 1.5 points (COCO AP 0.462 to 0.445).
+6. LoRA, rank 16, with the old class rows frozen and BatchNorm locked: faces as good, the same loss. So those two are not the cause. I am still finding out what is.
+
+What I took away:
+- Build the exam before the model.
+- Try the open-source model on your own exam before trying to beat it.
+- When something fails, find out why before the next idea.
+
+If you have taught a detector a new class without it forgetting the old ones, I would like to hear how.
+
+#OnDeviceAI #OpenSource #ComputerVision
+
+
+=====================================================================
+VERSION 2: IN BETWEEN, FINDER ONLY (about 426 words, 2264 characters)
 Every approach is named, in plain words. Only D-FINE, Florence-2 and LoRA keep their names.
 =====================================================================
 
@@ -47,7 +84,7 @@ If you have taught a detector a new class without it forgetting the old ones, I 
 
 
 =====================================================================
-VERSION 2: TECHNICAL, EVERY APPROACH NAMED (about 489 words, 2724 of LinkedIn's 3,000 characters)
+VERSION 3: TECHNICAL, FINDER ONLY, EVERY APPROACH NAMED (about 489 words, 2724 of LinkedIn's 3,000 characters)
 =====================================================================
 
 Can useful AI run on your own device, with no server?
@@ -97,7 +134,7 @@ If you have added a class to a detector without losing the old ones, I would lik
 
 
 =====================================================================
-VERSION 3: THE STORY, LESS TECHNICAL (about 340 words)
+VERSION 4: THE STORY, LESS TECHNICAL (about 340 words)
 =====================================================================
 
 Can useful AI run on your own device, with no server?
@@ -136,7 +173,7 @@ If you have added a new class to a detector without losing the old ones, I would
 
 
 =====================================================================
-VERSION 4: SHORT (about 140 words)
+VERSION 5: SHORT (about 140 words)
 =====================================================================
 
 I wanted to know how far small open-source models go on a device, with no server.
@@ -214,6 +251,17 @@ Extra numbers used only in the technical version
   74% against 52%      found with the 5 surest boxes, docs/JOURNEY.md section 6
   0.462 to 0.445       COCO AP on the 80 kinds, stock against the finder in the app
   1.4-point loss       LoRA run, docs/results/21_lora_run.txt
+
+Numbers used only in the full version (cutter and judge)
+  62% to 80%           good cut-outs when the box is as rough as a finder's, before and
+                       after training with jittered boxes (README, Milestone 3b)
+  690 and 3,500        hand labels, and stickers scored by the Florence-2-based judge
+  about 8 in 10        "order" 0.82 on 272 hand-labelled stickers. Caution: the judge
+                       learned from stickers made out of exam photos (docs/JOURNEY.md
+                       section 6), so this is not yet a clean number. That is why the
+                       post says "about" and names the judge as the next thing to improve.
+  4th input channel    the box is drawn as one extra picture layer beside red, green, blue
+  jittered boxes       each training box moved a little, the way a real finder's box is off
 
 Where each number comes from
   LoRA, same loss      82.3% found against 83.7% stock on the exam (docs/results/21_lora_run.txt);
