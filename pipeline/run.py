@@ -43,6 +43,11 @@ TASK = "<OD>"  # Florence-2's "name the objects" task
 LONGEST = 2048  # bigger photos are shrunk to this; a sticker is only 512 wide
 MIN_SHARE = 0.008  # a box must cover at least this share of the photo
 MIN_SIDE = 96  # ... and be at least this many pixels on its short side
+# The two limits above are meant for the thing. A finder's box often comes out a little
+# smaller than the thing it is drawn round, and a thing just over the limit was then thrown
+# away before the cutter ever saw it (53 of 999 things in the exam photos). So a box may
+# fall this far short of the limits and still be kept.
+BOX_SLACK = 0.85
 SAME_BOX = 0.7  # two boxes overlapping this much count as the same thing
 ROOM = 0.08  # extra space kept around a box, as a share of its size
 MIN_SURE = 0.6  # SAM must be at least this sure of a shape
@@ -145,7 +150,7 @@ def filter_regions(regions: list[dict], width: int, height: int) -> list[dict]:
     kept: list[dict] = []
     for region in sorted(regions, key=lambda r: area(r["box"])):
         left, top, right, bottom = region["box"]
-        if min(right - left, bottom - top) < MIN_SIDE or area(region["box"]) < MIN_SHARE * width * height:
+        if min(right - left, bottom - top) < MIN_SIDE * BOX_SLACK or area(region["box"]) < MIN_SHARE * BOX_SLACK**2 * width * height:
             continue
         if any(overlap(region["box"], other["box"]) >= SAME_BOX for other in kept):
             continue

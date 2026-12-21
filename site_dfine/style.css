@@ -1,0 +1,121 @@
+/* Hidden Stickers: the look of the page. Same design as web/page.html. */
+:root {
+    --paper: #f4eee2; --dot: #d9cfbb; --ink: #1f1b16; --soft: #6f6558; --line: #e2d8c5;
+    --sheet: #fffdf8; --pink: #ff2e7a; --yellow: #ffd23f; --mint: #1fbf8f; --shadow: 31 27 22;
+    --round: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #17151a; --dot: #2a2730; --ink: #f4efe6; --soft: #a79f94; --line: #2f2b36;
+            --sheet: #211e27; --shadow: 0 0 0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); font: 15px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif;
+         background: var(--paper) radial-gradient(var(--dot) 1.2px, transparent 1.3px) 0 0 / 22px 22px; min-height: 100vh; }
+  main { max-width: 1180px; margin: 0 auto; padding: 34px 24px 70px; }
+
+  /* Wordmark: letters with a white edge and a shadow, like the stickers themselves. */
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 26px; }
+  h1 { font: 800 44px/1 var(--round); letter-spacing: -0.02em; margin: 0; color: var(--pink);
+       -webkit-text-stroke: 9px #fff; paint-order: stroke fill; transform: rotate(-2deg);
+       filter: drop-shadow(0 3px 0 rgb(var(--shadow) / .18)) drop-shadow(0 8px 14px rgb(var(--shadow) / .18)); }
+  h1 span { color: #1f1b16; }
+  .tagline { margin: 12px 0 0 4px; color: var(--soft); font: 600 15px var(--round); }
+  .local { font: 600 12px var(--round); color: var(--soft); border: 1.5px solid var(--line); border-radius: 99px;
+           padding: 6px 12px; background: var(--sheet); white-space: nowrap; }
+  .local b { color: var(--mint); }
+
+  .bench { display: grid; grid-template-columns: minmax(280px, 5fr) 7fr; gap: 30px; align-items: start; }
+  @media (max-width: 860px) { .bench { grid-template-columns: 1fr; } }
+  .label { font: 700 11px var(--round); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin: 0 0 10px 2px; }
+
+  /* Left: the photo, lying on the table like a print. */
+  #drop { position: relative; display: block; width: 100%; border: 0; padding: 0; cursor: pointer; text-align: center;
+          background: none; color: inherit; font: inherit; }
+  .print { display: inline-block; max-width: 100%; background: #fff; padding: 12px 12px 14px; border-radius: 6px; transform: rotate(-1.4deg);
+           box-shadow: 0 1px 0 rgb(var(--shadow) / .12), 0 14px 30px rgb(var(--shadow) / .2); transition: transform .25s; }
+  #drop:hover .print, #drop.over .print { transform: rotate(0deg) scale(1.01); }
+  .tape { position: absolute; top: -13px; left: 50%; width: 110px; height: 28px; margin-left: -55px; z-index: 2;
+          background: rgb(255 210 63 / .78); transform: rotate(2deg); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+  .frame { position: relative; border-radius: 3px; overflow: hidden; background: #efe9dc; display: block; line-height: 0; }
+  .frame img { display: block; max-width: 100%; max-height: min(62vh, 620px); width: auto; height: auto; }
+  .invite { padding: 70px 34px; color: #5f564a; line-height: 1.5; min-width: min(360px, 70vw); }
+  .invite strong { display: block; font: 800 22px var(--round); color: #1f1b16; margin-bottom: 4px; }
+  .invite .plus { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; border: 3px dashed #ff2e7a; color: #ff2e7a;
+                  font: 300 44px/56px var(--round); }
+  #drop.over .frame { outline: 3px dashed var(--pink); outline-offset: -8px; }
+  /* Boxes the finder drew, each with the number of its sticker. */
+  .box { position: absolute; border: 2px solid var(--pink); border-radius: 4px; transition: box-shadow .15s, background .15s; }
+  .box i { position: absolute; top: -2px; left: -2px; font: 800 11px var(--round); background: var(--pink); color: #fff;
+           padding: 1px 6px; border-radius: 4px 0 6px 0; }
+  /* Boxes of stickers outside the gold row: only drawn once "show more" is open. */
+  .box.extra { display: none; border-color: rgb(255 255 255 / .6); border-style: dashed; }
+  .box.extra i { background: #7b7268; }
+  #boxes.open .box.extra { display: block; }
+  .box.lit { background: rgb(255 210 63 / .28); box-shadow: 0 0 0 3px var(--yellow); z-index: 1; }
+  .scan { position: absolute; left: 0; right: 0; height: 26%; top: 0; transform: translateY(-110%); pointer-events: none; display: none;
+          background: linear-gradient(to bottom, transparent, rgb(255 46 122 / .32) 85%, #ff2e7a 99%, transparent); }
+  .busy .scan { display: block; animation: sweep 1.7s linear infinite; }
+  @keyframes sweep { to { transform: translateY(400%); } }
+
+  :focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+  /* Right: the sticker sheet. */
+  .sheet { background: var(--sheet); border: 1.5px solid var(--line); border-radius: 22px; padding: 20px 22px 26px; min-height: 420px;
+           box-shadow: 0 1px 0 rgb(var(--shadow) / .05), 0 18px 40px rgb(var(--shadow) / .1); }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 38px; margin-bottom: 8px; }
+  #summary { font: 700 15px var(--round); }
+  #summary.error { color: #d92d20; }
+  #zip { font: 800 13px var(--round); color: #fff; background: var(--pink); text-decoration: none; padding: 9px 16px;
+         border-radius: 12px; box-shadow: 0 3px 0 #c4185a; white-space: nowrap; }
+  #zip:active { transform: translateY(2px); box-shadow: 0 1px 0 #c4185a; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; }
+  .sticker { text-align: center; }
+  .sticker a.art { display: block; position: relative; }
+  .sticker img { width: 100%; aspect-ratio: 1; display: block; transform: rotate(var(--tilt)); cursor: pointer;
+                 filter: drop-shadow(0 2px 1px rgb(var(--shadow) / .25)) drop-shadow(0 10px 12px rgb(var(--shadow) / .22));
+                 transition: transform .2s cubic-bezier(.3, 1.6, .5, 1), filter .2s; }
+  .sticker:hover img, .sticker.lit img { transform: rotate(0deg) translateY(-6px) scale(1.05);
+                 filter: drop-shadow(0 3px 1px rgb(var(--shadow) / .2)) drop-shadow(0 20px 18px rgb(var(--shadow) / .28)); }
+  .sticker .num { position: absolute; top: 6px; left: 6px; font: 800 11px var(--round); background: var(--pink); color: #fff;
+                  min-width: 20px; padding: 1px 6px; border-radius: 6px; z-index: 1; }
+  .sticker .name { font: 700 14px var(--round); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sticker .meta { font-size: 12px; color: var(--soft); display: flex; justify-content: center; align-items: center; gap: 8px; }
+  .meter { width: 44px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .meter b { display: block; height: 100%; background: var(--mint); border-radius: 99px; }
+  /* The gold row is always on show. The rest appear once "show more" is open. */
+  .sticker.gold .num { background: #c98a00; }
+  .sticker.gold .num::before { content: "\2605  "; }
+  .sticker.extra { display: none; }
+  .sheet.open .sticker.extra { display: block; }
+  .sticker.extra .num { background: #7b7268; }
+  .sticker.extra .meter b { background: #b3a99b; }
+  #more { display: block; margin: 18px auto 0; font: 800 13px var(--round); color: var(--ink); background: none; cursor: pointer;
+          border: 1.5px solid var(--line); border-radius: 12px; padding: 9px 18px; }
+  #more:hover { border-color: var(--ink); }
+  #more[hidden] { display: none; }
+  .sticker.in { animation: land .45s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(var(--n) * 70ms); }
+  @keyframes land { from { opacity: 0; transform: translateY(-26px) scale(.8) rotate(8deg); } }
+  .empty { display: grid; place-items: center; min-height: 330px; color: var(--soft); text-align: center; font: 600 14px var(--round); }
+  .ghosts { display: flex; gap: 18px; justify-content: center; margin-bottom: 16px; }
+  .ghosts i { width: 84px; height: 84px; border: 2.5px dashed var(--line); border-radius: 46% 54% 52% 48% / 55% 45% 55% 45%; }
+  .ghosts i:nth-child(2) { transform: rotate(8deg) translateY(-10px); border-radius: 38% 62% 45% 55% / 50% 60% 40% 50%; }
+  .ghosts i:nth-child(3) { transform: rotate(-6deg); }
+  .how { margin-top: 30px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 860px) { .how { grid-template-columns: repeat(2, 1fr); } }
+  .how div { font-size: 13px; color: var(--soft); padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: 14px; }
+  .how b { display: block; font: 800 14px var(--round); color: var(--ink); }
+  .how em { font-style: normal; font: 800 11px var(--round); color: var(--pink); letter-spacing: .08em; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  /* Only on the browser version. */
+  .note { font: 600 12px var(--round); color: var(--soft); margin: 14px 2px 0; }
+  #note { margin: 0 0 8px; min-height: 0; }
+  footer { margin-top: 26px; font-size: 12px; color: var(--soft); text-align: center; }
+  /* Phones: two stickers side by side. */
+  @media (max-width: 520px) {
+    main { padding: 24px 16px 50px; }
+    h1 { font-size: 36px; }
+    .sheet { padding: 16px 14px 20px; }
+    #grid { grid-template-columns: repeat(2, 1fr); }
+  }

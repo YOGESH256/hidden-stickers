@@ -1,4 +1,5 @@
 """The whole-chain check (tools/where_weak.py) with the ready-made finder D-FINE nano in place of our own finder."""
+import os
 import sys
 from pathlib import Path
 
@@ -14,7 +15,7 @@ dev = data.device()
 dfine = DFineForObjectDetection.from_pretrained("ustc-community/dfine-nano-coco").to(dev).eval()
 names = dfine.config.id2label
 SIDE = int(sys.argv.pop(1)) if len(sys.argv) > 1 else 640
-MARK = 0.3
+MARK = float(os.environ.get("DFINE_MARK", 0.3))  # its pass mark; another can be tried with DFINE_MARK=0.5
 
 
 @torch.no_grad()

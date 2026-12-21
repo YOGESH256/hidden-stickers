@@ -10,6 +10,10 @@ import pipeline.run as chain
 from cutout.predict import load_model
 truth = measure.read_truth("exam")
 models = measure.load_chain()
+import os
+if os.environ.get("BOX_SLACK"):  # try another allowance for boxes that come out a little small (pipeline/run.py)
+    chain.BOX_SLACK = float(os.environ["BOX_SLACK"])
+print(f"a box may fall short of the size limits by a factor of {chain.BOX_SLACK}", flush=True)
 if len(sys.argv) > 2:
     models.cutter, models.size = load_model(Path(sys.argv[1]), models.dev)
     chain.ROOM = float(sys.argv[2])

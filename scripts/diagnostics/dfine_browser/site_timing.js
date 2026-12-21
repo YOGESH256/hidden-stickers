@@ -1,5 +1,5 @@
-/* Added to the real app page by check.py's server: runs the same 20 photos through the app as it is today
-   and reports how long each step took. The finder there is ours, in app mode (five looks at 224 px). */
+/* Added to an app page by check.py's server: runs the same 20 photos through that app, unchanged,
+   and reports how long each step took. In the live app the finder is ours, in app mode (five looks at 224 px). */
 (async () => {
   const report = { agent: navigator.userAgent, isolated: self.crossOriginIsolated, photos: [] };
   try {
@@ -12,5 +12,5 @@
     report.threads = ort.env.wasm.numThreads;
     report.photos.shift();
   } catch (problem) { report.error = String(problem); report.stack = problem && problem.stack; }
-  await fetch("/report?name=site", { method: "POST", body: JSON.stringify(report) });
+  await fetch("/report?name=" + (new URLSearchParams(location.search).get("as") || "site"), { method: "POST", body: JSON.stringify(report) });
 })();

@@ -57,6 +57,10 @@ def shrunk(file: str) -> np.ndarray:
 
 class Handler(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs": "text/javascript", ".wasm": "application/wasm", ".onnx": "application/octet-stream"}
+    files = FILES  # the photos this server hands out (recall.py serves all 500)
+    pages = {"/": "index.html", "/test.js": "test.js"}  # address -> file next to this script
+    reports = ("dfine", "site")  # the reports a page may send
+    app = SITE  # the app served at /site/ with the timing script added (app_time.py also serves the test copy)
 
     def log_message(self, *args) -> None:
         pass
@@ -83,13 +87,11 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         path = urlparse(self.path).path
         plain = re.fullmatch(r"[A-Za-z0-9_.-]+", path.rsplit("/", 1)[-1]) is not None and ".." not in path
-        if path == "/":
-            self.send_file(HERE / "index.html", "text/html; charset=utf-8")
-        elif path == "/test.js":
-            self.send_file(HERE / "test.js", "text/javascript")
+        if path in self.pages:
+            self.send_file(HERE / self.pages[path], "text/javascript" if path.endswith(".js") else "text/html; charset=utf-8")
         elif path == "/list.json":
-            self.send_bytes(json.dumps(FILES).encode(), "application/json")
-        elif path.startswith("/photos/") and plain and path[8:] in FILES:
+            self.send_bytes(json.dumps(self.files).encode(), "application/json")
+        elif path.startswith("/photos/") and plain and path[8:] in self.files:
             self.send_file(boxed.COCO / "val2017" / path[8:], "image/jpeg")
         elif path.startswith("/inputs/") and plain:
             self.send_file(OUT / "browser_inputs" / path[8:], "application/octet-stream")
@@ -99,17 +101,17 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_file(SITE / "ort" / path[5:], self.guess_type(path))
         elif path == "/site/":
             # The app's own page, unchanged, plus one script that runs the test photos through it.
-            page = (SITE / "index.html").read_text().replace("</body>", "<script>" + (HERE / "site_timing.js").read_text() + "</script></body>")
+            page = (self.app / "index.html").read_text().replace("</body>", "<script>" + (HERE / "site_timing.js").read_text() + "</script></body>")
             self.send_bytes(page.encode(), "text/html; charset=utf-8")
         elif path.startswith("/site/") and ".." not in path:
-            self.send_file(SITE / path[6:], self.guess_type(path))
+            self.send_file(self.app / path[6:], self.guess_type(path))
         else:
             self.send_error(404)
 
     def do_POST(self) -> None:
         url = urlparse(self.path)
         name = parse_qs(url.query).get("name", [""])[0]
-        if url.path != "/report" or name not in ("dfine", "site"):
+        if url.path != "/report" or name not in self.reports:
             self.send_error(404)
             return
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
