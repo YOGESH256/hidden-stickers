@@ -20,7 +20,8 @@ This is the full record of one piece of work: what was tried, in what order, why
 | Does it keep the 80 kinds? | Not fully: 83.7% found falls to 82.2% | Section 7 |
 | Does the whole app get better without YuNet? | No: 79.4% good stickers falls to 77.8% | Section 7 |
 | Is it in the app? | Yes, since 21 December, by the owner's choice | Section 12 |
-| Why does it lose the 80 kinds? | **Not proven.** One explanation tested and wrong, one dropped untested, one found in the makers' recipes and not yet tested | Sections 8, 9 |
+| Does LoRA keep the 80 kinds? | No: it loses 1.4 points, the same as full fine-tuning | Section 9 |
+| Why does it lose the 80 kinds? | **Not proven.** Ruled out so far: face boxes crowding out, missing plain passes, old naming rows drifting, norm measurements drifting, full fine-tuning against LoRA. Not yet tested: the control run without faces | Sections 8, 9 |
 
 ## 1. Words used here
 
@@ -583,7 +584,7 @@ Before the run it was checked that a finder with the add-ons in place answers ex
 - 150 photos, one run of each way. The gap between LoRA and full fine-tuning is 24 things out of 558.
 - LoRA was given larger steps (0.001) than full fine-tuning (0.0002), as is usual for it. That is a difference in recipe, not only in method.
 
-**The real run (built, not yet run).** The makers' training code has no LoRA, so it was added: `scripts/diagnostics/dfine_official_lora.py`, switched on in one place of their code by `colab/dfine_faces_lora.ipynb`.
+**The real run (22 December, 94 minutes on Colab).** The makers' training code has no LoRA, so it was added: `scripts/diagnostics/dfine_official_lora.py`, switched on in one place of their code by `colab/dfine_faces_lora.ipynb`.
 
 | | First run (full) | LoRA run |
 |---|---|---|
@@ -596,7 +597,28 @@ Before the run it was checked that a finder with the add-ons in place answers ex
 
 Decided beforehand: the last pass is examined, and it passes if on the exam it finds the 80 kinds within half a point of stock at the app's pass mark and at least 85% of the big faces.
 
-Before training, the notebook proves on the real finder that fresh add-ons change no answer, that a copy agrees, that the norm layers stay locked, and that folding the add-ons into ordinary weights gives the same answers. The same proofs pass on a small made-up model on the Mac (`--self-test`).
+Before training, the notebook proves on the real finder that fresh add-ons change no answer, that a copy agrees, that the norm layers stay locked, and that folding the add-ons into ordinary weights gives the same answers. The same proofs pass on a small made-up model on the Mac (`--self-test`). On Colab all of them passed on the real finder: 128 layers got an add-on, 5 naming layers got a new-row part, 79 norm layers were locked, 0.59 million numbers trained against 3.78 million frozen.
+
+**Result: it failed the mark set beforehand.** Printout: `docs/results/21_lora_run.txt`.
+
+On the 500 exam photos, last pass:
+
+| | Stock | LoRA, pass 10 | First run, pass 7 (in the app) | First run, pass 14 |
+|---|---|---|---|---|
+| 80 kinds found at 0.4 | 83.7% | 82.3% (−1.4) | 82.2% (−1.5) | 82.1% (−1.6) |
+| 80 kinds found at 0.3 | 88.2% | 87.2% (−1.0) | 87.5% (−0.7) | 86.7% (−1.5) |
+| COCO's standard mark, 80 kinds | 0.462 | 0.448 | 0.445 | 0.442 |
+| Big faces found | 0 | 93% | not measured this way | 92% |
+| Face boxes on a real face | | 73% | | 74% |
+| COCO's standard mark, faces | | 0.590 | 0.540 | 0.599 |
+
+- The mark allowed half a point of loss on the 80 kinds. The loss was 1.4 points. The face half of the mark passed.
+- LoRA and full fine-tuning end in the same place. Two very different ways of training lose the same 1.4 to 1.6 points.
+- On the 213 held-back photos the 80 kinds fell pass after pass for 8 passes (83.6% down to 81.0%; stock 84.7%), then rose on the two plain passes (82.5%, 82.9%). In the first run the plain passes did not help the 80 kinds.
+
+**What this rules out.** In this run the 80 old rows of the naming layers could not change, and the norm layers' measurements were locked at the stock finder's. The loss happened anyway. So neither "the old rows drifted" nor "the norm measurements drifted" is the cause, and "every weight was free" is not the cause either.
+
+**What it does not tell us.** Whether the points go because a new kind is being learned, or because the finder is being trained further on these 9,065 photos at all. Only the control run (the same training without faces, above) separates those two.
 
 ## 10. Mistakes, in one place
 
@@ -613,6 +635,7 @@ Before training, the notebook proves on the real finder that fresh add-ons chang
 | No control run without faces | Reading the research on this problem | Built into the diagnosis notebook |
 | I said the taught finder was "less sure" and that marks "bounce" between passes | The thing-by-thing check (section 8): sureness is unchanged, and the bounce was two different photo sets disagreeing | Corrected in section 8 |
 | The method options (full fine-tuning, LoRA, distillation, a separate model) were never laid out before the first paid run, and when asked I said LoRA was probably not the right first choice | The owner asked; the Mac trial then gave LoRA an edge | Trial recorded in section 9; a real LoRA run is on the list |
+| After the Mac trial I expected LoRA to forget less on the real run | The real run: it lost 1.4 points, the same as full fine-tuning | Recorded in section 9. A 50-photo trial did not predict the real run |
 | Three causes named from what "fits", none isolated | The user pointed it out | A notebook with a control run and outcomes written down beforehand |
 
 ## 11. What is established, and what is not
@@ -624,7 +647,8 @@ Before training, the notebook proves on the real finder that fresh add-ons chang
 - Faces reach YuNet's level in under 10 passes on 9,065 photos.
 - The taught finder exports to a 15.5 MB browser file that matches the trained model.
 - With this recipe the 80 kinds lose about 1.5 points found, or 2 points on COCO's standard mark, at every pass looked at. The loss is real, not only lower sureness.
-- Passes on plain photos at the end improve faces and do not restore the 80 kinds.
+- Passes on plain photos at the end improve faces. They did not restore the 80 kinds in the first run.
+- LoRA on every layer, with the old naming rows frozen and the norm layers locked, loses the same 1.4 points. Changing from full fine-tuning to LoRA does not change the loss.
 
 **Not established:**
 
@@ -636,7 +660,6 @@ Before training, the notebook proves on the real finder that fresh add-ons chang
 | Idea | Cost |
 |---|---|
 | Blend the stock weights with the taught ones (section 9, explanation 3) | about 15 minutes on Colab, no training |
-| A real run with LoRA on every layer (it beat full fine-tuning in the small Mac trial, section 9) | new code in the makers' training loop, then about 1.5 hours on Colab |
 | Rerun with the makers' fine-tune settings for smoothing and warm-up | about 1.5 hours on Colab |
 | A control run without faces | about 1.5 hours on Colab |
 | Rehearse on more COCO photos (29,000 instead of 9,065) | about 3 times the cost per pass |
@@ -682,6 +705,7 @@ Four photos prove nothing about the average, and the exam says the average is sl
 | Gate, two runs | 15 minutes | 0.4 |
 | Training run 1, passes 1 to 10, with the extra cell | 1 hour 50 minutes | 2.5 |
 | Plain finish, 4 passes | 32 minutes | 0.7 |
+| LoRA run, 10 passes | 94 minutes | 2.1 |
 | Everything on the Mac | | 0 |
 
 ## 14. Files

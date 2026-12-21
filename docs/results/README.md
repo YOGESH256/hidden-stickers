@@ -16,3 +16,4 @@ Added on the evening of 21 December 2026, for the finder taught faces (`docs/TEA
 | `18_faces_what_was_lost.txt` | `scripts/diagnostics/what_was_lost.py` |
 | `19_one_finder_own_photos.txt` | The site before and after in a real browser, through `scripts/diagnostics/compare_page.py`'s runner |
 | `20_lora_trial.txt` | `scripts/diagnostics/dfine_lora_trial.py` |
+| `21_lora_run.txt` | `colab/dfine_faces_lora.ipynb`, the block printed at the end |

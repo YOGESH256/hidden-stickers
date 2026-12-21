@@ -57,9 +57,17 @@ A small trial on the Mac compared the way we trained (every weight free)
 with LoRA (trained weights frozen, small add-ons trained). On photos not
 learned from, LoRA on every layer learned faces equally well and forgot less
 of the 80 kinds (`docs/TEACHING_FACES.md`, section 9). It was a harsh,
-small test, so it earns LoRA a real run, not a verdict.
+small test, so it earned LoRA a real run, not a verdict.
 
-Being worked on: the cause of the loss, a real LoRA run, and a better judge.
+The real LoRA run (22 December, same 9,065 photos, 10 passes) did not keep
+that edge. On the 500 exam photos it found 82.3% of the 80 kinds against
+83.7% for the stock finder, the same loss as full fine-tuning (82.2%), with
+faces equally good. It failed the mark set beforehand (no more than half a
+point lost). It does rule two things out as the cause: the 80 old rows of
+the naming layers were frozen and the norm layers were locked, and the loss
+happened anyway (`docs/results/21_lora_run.txt`).
+
+Being worked on: the cause of the loss, and a better judge.
 
 ## The state before: everything our own (19 December 2026)
 
