@@ -1,5 +1,6 @@
-# Paste this into a NEW cell at the bottom of dfine_faces_train.ipynb and run it AFTER the result block has printed
-# (before disconnecting). About 12 minutes. It needs nothing downloaded: everything it uses is already on the machine.
+# Paste this into a NEW cell at the bottom of dfine_faces_train.ipynb and run it, either AFTER the result block has
+# printed or after interrupting the training (it then marks the passes saved so far). Before disconnecting.
+# About 12 minutes. It needs nothing downloaded: everything it uses is already on the machine.
 #
 # Why: the training code keeps as "best" the pass with the highest mark over all 81 kinds together. Faces are one
 # kind in 81, so that mark hardly moves when faces are learned, and the "best" can be an early pass that knows few
@@ -38,6 +39,10 @@ else:
     print("  the 80 kinds, before any teaching:", BEFORE)
     print("  the 80 kinds, the pick:           ", exam("pick_80", chosen, 81, "instances_val80.json"))
     print("  faces alone (YuNet drew the truth):", exam("pick_face", chosen, 81, "instances_valface.json"))
-    run("pip install -q onnx onnxruntime", quiet=True)
-    print("\n".join(run(f"python {OURS}/dfine_official_export.py {REPO} {SETTINGS} {chosen} {OUT / 'dfine_faces_pick.onnx'} {COCO / first}", quiet=True)[-3:]))
+    try:  # the browser file: if this last step fails, everything above still stands
+        run("pip install -q onnx onnxruntime", quiet=True)
+        one_photo = COCO / (OURS / "photos_val.txt").read_text().split()[0]
+        print("\n".join(run(f"python {OURS}/dfine_official_export.py {REPO} {SETTINGS} {chosen} {OUT / 'dfine_faces_pick.onnx'} {one_photo}", quiet=True)[-3:]))
+    except (SystemExit, Exception) as problem:
+        print("NOTE: the browser file was not written:", str(problem)[:300])
 print("=" * 70)
