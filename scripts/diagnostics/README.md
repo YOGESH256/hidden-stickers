@@ -37,6 +37,7 @@ Run from the repository's root:
 | `dfine_official_export.py`, `dfine_official_mark.py` | A finder trained with the official code as a browser file, and its marks for the 80 kinds and for faces apart |
 | `faces_finetuned.py` | A D-FINE nano taught faces against the stock one (the 80 kinds) and against YuNet and Florence-2 (faces) |
 | `same_budget.py`, `what_was_lost.py` | Is the taught finder truly worse or only less sure, and which things exactly it lost |
+| `second_person.py` | Does bringing back a person who sits behind another help or hurt: the app with and without that rule on the exam |
 | `why_lost.py` | The fate of each lost thing (box still there but less sure, box off, or nothing), the loss by size and by how common the kind is in the lessons, and how sureness moved |
 | `dfine_official_mix.py`, `dfine_lessons_why.py`, `dfine_lessons_split.py` | Averages and blends of saved weights, and lesson files for a control run and for a larger held-back set |
 | `dfine_lora_trial.py` | LoRA against full fine-tuning for teaching a new kind, 50 photos by heart, marked on photos not learned from |

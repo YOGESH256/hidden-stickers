@@ -77,7 +77,7 @@ scene(0, line.drop.start - .12, box => {
   css(p.node, { transformOrigin: "50% 50%" });
   const dark = el(`<div class="abs" style="inset:0;background:#1f1b16"></div>`, p.in);
   const mark = el(wordmark, box); css(mark, { left: "50%", top: "42px" });
-  const ends = [[70, 560, 330, -7], [700, 300, 340, 5], [330, 250, 330, -3], [430, 590, 330, 6]];
+  const ends = [[50, 580, 320, -7], [715, 480, 335, 5], [390, 200, 330, 3], [60, 215, 330, -4], [395, 590, 310, 6]]; // where each one flies to: left, top, size, tilt
   const st = p.r.stickers.map((s, n) => ({ s, node: art(box, "picnic", s), end: ends[n] }));
   const go = word("hook", "sees");
   return t => {
@@ -251,10 +251,10 @@ window.draw = t => {
 };
 /* When a sound belongs with the picture: read by video/render.mjs. */
 window.sounds = [
-  ...[0, 1, 2, 3].map(n => ["pop", word("hook", "sees") + .15 + n * .22]),
+  ...[0, 1, 2, 3, 4].map(n => ["pop", word("hook", "sees") + .15 + n * .22]),
   ["tap", FILM_AT + film.dropped], ["pop", FILM_AT + film.finished + .1], ["pop", FILM_AT + film.finished + .3], ["pop", FILM_AT + film.finished + .5],
   ...[0, 1, 2].map(n => ["tap", line.three.start + n * .3 + .1]),
-  ...[0, 1, 2, 3].map(n => ["tap", line.find.start + .8 + n * .2]),
+  ...[0, 1, 2, 3, 4].map(n => ["tap", line.find.start + .8 + n * .2]),
   ["pop", word("judge", "ninety") + .75], ...[0, 1, 2, 3, 4].map(n => ["pop", line.close.start + n * .12 + .05]),
 ];
 window.ready = Promise.all([...document.images].map(i => i.decode())).then(() => document.fonts.ready).then(() => true);

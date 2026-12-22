@@ -1,0 +1,7 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/second_person.py
+exam: 500 photos | the two ways differ on 6 | on those, things with a good sticker: 19 before, 20 after | new stickers that fit nothing: 1
+
+Every sticker the new rule adds (judge's score, overlap with the true outline it fits best):
+  exam 000000174371.jpg  judge 0.96  overlap 0.86  good
+  exam 000000376322.jpg  judge 0.04  overlap 0.21  junk
+  exam 000000534041.jpg  judge 0.54  overlap 0.45  partly

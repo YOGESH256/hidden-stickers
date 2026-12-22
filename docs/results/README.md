@@ -18,3 +18,4 @@ Added on the evening of 21 December 2026, for the finder taught faces (`docs/TEA
 | `20_lora_trial.txt` | `scripts/diagnostics/dfine_lora_trial.py` |
 | `21_lora_run.txt` | `colab/dfine_faces_lora.ipynb`, the block printed at the end |
 | `22_why_lost.txt` | `scripts/diagnostics/why_lost.py` |
+| `23_second_person.txt` | `scripts/diagnostics/second_person.py` |

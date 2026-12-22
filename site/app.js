@@ -33,6 +33,8 @@ const SIZE = 512, MARGIN = 16, OUTLINE = 8, MAX_BYTES = 100000;            // st
 const DFINE_SIZE = 640, DFINE_GUESSES = 300, DFINE_MARK = 0.4;
 // A box that has this share of its area inside a surer box of the same kind is a part of that thing, or the same thing again.
 const INSIDE = 0.7;
+// ... unless it is another person, whose face would otherwise be on no person's sticker (see find).
+const FACE_IN = 0.8, FACE_OUT = 0.6;
 // Faces, the kind we taught the finder: how sure it must be of one, and how much two boxes on one face overlap.
 const FACE_MARK = 0.3, FACE_SAME = 0.3;
 const LONGEST = 2048, MIN_SHARE = 0.008, MIN_SIDE = 96, SAME_BOX = 0.7;    // pipeline/run.py
@@ -201,16 +203,28 @@ async function find(photo, m, say) {
   const W = photo.c.width, H = photo.c.height;
   say("Finding things and faces…"); await paint();
   const found = await lookDfine(photo, m);
-  const kept = [];
-  for (const f of found.sort((a, b) => b.sure - a.sure)) {
-    // Of two boxes on one face, the surer stays. For any other kind: a box that lies mostly inside a surer box
-    // of the same kind is a part of that thing, or the same thing again.
-    const again = f.label === "face"
-      ? kept.some(k => k.label === "face" && overlap(k.box, f.box) >= FACE_SAME)
-      : kept.some(k => k.label === f.label &&
-          area([Math.max(f.box[0], k.box[0]), Math.max(f.box[1], k.box[1]), Math.min(f.box[2], k.box[2]), Math.min(f.box[3], k.box[3])]) >= INSIDE * area(f.box));
-    if (!again) kept.push(f);
+  found.sort((a, b) => b.sure - a.sure);
+  const within = (a, b) => area([Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]) / area(a); // share of a that lies in b
+  // Of two boxes on one face, the surer stays.
+  const faces = [];
+  for (const f of found) if (f.label === "face" && !faces.some(k => overlap(k.box, f.box) >= FACE_SAME)) faces.push(f);
+  // A box that lies mostly inside a surer box of the same kind is a part of that thing, or the same thing again.
+  const kept = [], dropped = [];
+  for (const f of found) {
+    if (f.label === "face") { if (faces.includes(f)) kept.push(f); }
+    else if (kept.some(k => k.label === f.label && within(f.box, k.box) >= INSIDE)) dropped.push(f);
+    else kept.push(f);
   }
+  // Or it is someone sitting behind another person. Such a box comes back when it holds a face, every box it lies in
+  // holds a different face too, and no person already kept is the one with this face. Half a person has no second face to show.
+  for (const f of dropped) {
+    if (f.label !== "person") continue;
+    const mine = faces.filter(a => within(a.box, f.box) >= FACE_IN);
+    const hasAnother = k => faces.some(b => within(b.box, k.box) >= FACE_IN && within(b.box, f.box) < FACE_OUT);
+    const people = kept.filter(k => k.label === "person");
+    if (mine.length && people.every(k => hasAnother(k) || within(f.box, k.box) < INSIDE && !mine.some(a => within(a.box, k.box) >= FACE_IN))) kept.push(f);
+  }
+  kept.sort((a, b) => b.sure - a.sure);
   return kept.map(f => ({ sure: f.sure, label: f.label, box: [Math.round(f.box[0] * W), Math.round(f.box[1] * H), Math.round(f.box[2] * W), Math.round(f.box[3] * H)] }));
 }
 
