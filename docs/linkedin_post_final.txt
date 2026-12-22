@@ -3,11 +3,12 @@ Can useful AI run on your own device, with no server?
 I kept wondering how far small open-source models go on a laptop or a phone when nothing is sent to a server. So I built one thing end to end: one photo in, WhatsApp stickers out, all in the browser. Your photo never leaves your device.
 
 Try it: https://hidden-stickers.pages.dev
+Code, every result and every mistake: https://github.com/YOGESH256/hidden-stickers
 
 Three small models, about 41 MB, run on ONNX Runtime Web: a finder, a cutter and a judge.
 
 THE CUTTER (mine, trained from scratch on a MacBook)
-A small U-Net. I give it the box as a 4th input channel, so it knows which thing to cut. Training on slightly wrong boxes took good cut-outs from 62% to 80%.
+A small U-Net. I give it the box as a 4th input channel, so it knows which thing to cut. The finder's boxes are never exact, so I trained it on slightly wrong ones too. Good cut-outs from such boxes went from 62% to 80%.
 
 THE JUDGE (mine, taught by a bigger model)
 I labelled 690 stickers by hand. A scorer built on Florence-2 learned from them and scored 3,500 more, and a small network learned from those scores. It ranks a good sticker above a bad one about 8 times in 10.
@@ -24,6 +25,6 @@ What I took away:
 - Try the open-source model on your own exam before trying to beat it.
 - When something fails, find out why before the next idea.
 
-If you have taught a detector a new class without it forgetting the old ones, I would like to hear how.
+Any feedback is welcome, on the app or the code. And if you have taught a detector a new class without it forgetting the old ones, I would like to hear how.
 
 #OnDeviceAI #OpenSource #ComputerVision
