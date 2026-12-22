@@ -1,0 +1,19 @@
+{
+  "voice": "af_heart",
+  "speed": 1.04,
+  "lines": [
+    { "id": "hook",   "gap": 0.35, "say": "You see one photo. It sees the stickers hiding in it." },
+    { "id": "drop",   "gap": 0.25, "say": "This is the real app. I drop in a photo of four friends." },
+    { "id": "sheet",  "gap": 0.30, "say": "A few seconds later, eight stickers. People, and their faces, each one cut out and sized for WhatsApp." },
+    { "id": "local",  "gap": 0.40, "say": "And the photo never left my device." },
+    { "id": "three",  "gap": 0.15, "say": "Three small models do the work." },
+    { "id": "find",   "gap": 0.25, "say": "The finder boxes everything worth keeping." },
+    { "id": "cut",    "gap": 0.25, "say": "The cutter keeps only the thing inside each box." },
+    { "id": "judge",  "gap": 0.40, "say": "And the judge scores them. The cat gets ninety nine. This piece of bench, thirteen." },
+    { "id": "own",    "gap": 0.25, "say": "I trained my own finder first. It found about half of the things." },
+    { "id": "dfine",  "gap": 0.25, "say": "Then D-FINE nano, an open source model half the size, found three in four on the same test.", "speak": "Then [Dee-Fine](/dˈi fˈIn/) nano, an open source model half the size, found three in four on the same test." },
+    { "id": "faces",  "gap": 0.25, "say": "So I switched, and taught it something new: faces." },
+    { "id": "cost",   "gap": 0.40, "say": "It was not free. It now misses one or two in a hundred things it used to find." },
+    { "id": "close",  "gap": 1.60, "say": "Three models, forty one megabytes, all in your browser. Try it with a photo of your own." }
+  ]
+}

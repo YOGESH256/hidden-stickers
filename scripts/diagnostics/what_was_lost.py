@@ -27,7 +27,8 @@ from finder import own
 
 FACE, PERSON, ANIMALS = 80, 0, set(range(14, 24))
 MIN_SHARE, MIN_SIDE = 0.01, 0.06
-STOCK = data.ROOT / "site" / "models" / "dfine.onnx"
+# The stock finder as it was in the app before 21 December. site/models/dfine.onnx is now the taught one.
+STOCK = data.ROOT / "runs" / "site_before_faces" / "models" / "dfine.onnx"
 NOTES = [data.ROOT / "data" / "dfine_faces" / name for name in ("instances_val.json", "instances_held.json")]
 
 

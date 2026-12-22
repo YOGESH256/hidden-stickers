@@ -1,0 +1,43 @@
+$ PYTHONPATH=. .venv/bin/python scripts/diagnostics/why_lost.py runs/site_before_faces/models/dfine.onnx runs/dfine_faces_run1/dfine_faces_pick.onnx
+713 photos, 2722 true sticker-size things | stock at pass mark 0.4, taught at 0.39 (as many boxes a photo)
+
+1. THE FATE OF THE THINGS ONLY ONE FINDER BOXES
+   boxed by stock only: 90 things
+       57 ( 63%)  in the taught finder: a fitting box is there, sureness within 0.1 of the pass mark
+       30 ( 33%)  in the taught finder: a fitting box is there, sureness further below the pass mark
+        3 (  3%)  in the taught finder: a box is near but fits badly (overlap 0.3 to 0.5)
+      the stock finder's own sureness on these: middle value 0.47; 61% of them within 0.1 above its pass mark
+   boxed by taught only: 43 things
+       38 ( 88%)  in the stock finder: a fitting box is there, sureness within 0.1 of the pass mark
+        5 ( 12%)  in the stock finder: a fitting box is there, sureness further below the pass mark
+      the taught finder's own sureness on these: middle value 0.44; 72% of them within 0.1 above its pass mark
+
+2. BY HOW COMMON THE KIND IS IN THE 9,065 LESSON PHOTOS
+                                            kinds  things |  stock  taught  change | only stock only taught
+   person (21,952 boxes in the lessons)         1     855 |  93.9%   92.7%    -1.2 |         19           9
+   kinds with over 1,000 boxes                  8     484 |  75.8%   74.8%    -1.0 |         17          12
+   kinds with 400 to 1,000 boxes               49    1117 |  83.3%   81.0%    -2.3 |         46          20
+   kinds with 200 to 400 boxes                 12     213 |  87.8%   85.0%    -2.8 |          7           1
+   kinds with under 200 boxes                  10      53 |  88.7%   88.7%    +0.0 |          1           1
+
+   BY SIZE OF THE THING (share of the photo)
+   small, under 5%                                   1161 |  79.4%   77.1%    -2.3 |         54          27
+   medium, 5% to 20%                                  945 |  88.0%   86.2%    -1.8 |         27          10
+   large, over 20%                                    616 |  94.3%   93.8%    -0.5 |          9           6
+
+3. HOW THE SURENESS MOVED, for things both finders box when every guess counts
+   average sureness of the two     things  taught minus stock  spread  moved down
+   0.05 to 0.30                       186              -0.014   0.077         53%
+   0.30 to 0.40                       147              -0.053   0.104         76%
+   0.40 to 0.50                       187              -0.031   0.139         61%
+   0.50 to 0.70                       391              -0.031   0.097         65%
+   0.70 to 1.00                      1739              -0.013   0.039         71%
+   all                               2650              -0.019   0.070         69%
+   things whose surest fitting box has sureness 0.3 to 0.4: stock 138, taught 151
+   things whose surest fitting box has sureness 0.4 to 0.5: stock 167, taught 163
+   things with no fitting box at any sureness: stock 47, taught 56
+
+4. WHAT THE BOXES ARE SPENT ON, a photo (sticker-size boxes above the pass mark)
+             boxes  first box on a sticker-size thing  a second box on such a thing  on something else
+   stock      5.17                               3.14                          0.43               1.60
+   taught     5.14                               3.09                          0.43               1.61

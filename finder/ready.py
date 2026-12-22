@@ -44,6 +44,7 @@ DFINE = "ustc-community/dfine-nano-coco"
 SIDE = 640  # the picture size D-FINE nano was trained at
 MARK = 0.4  # how sure D-FINE nano must be of a guess for it to be used
 INSIDE = 0.7  # a box with this share of its area inside a surer box of the same kind is dropped
+FACE_IN, FACE_OUT = 0.8, 0.6  # ... unless it is another person: see another_person in Finders.find
 YUNET = data.DOWNLOADS / "yunet" / "face_detection_yunet_2023mar.onnx"
 YUNET_SIDE, YUNET_MARK, YUNET_SAME = 640, 0.7, 0.3  # its picture size, its pass mark, how much two boxes on one face overlap
 TAUGHT = data.DOWNLOADS / "dfine_faces" / "dfine_faces.onnx"  # D-FINE nano taught faces: 81 kinds, the last one "face"
@@ -121,7 +122,7 @@ class Finders:
         self.yunet = ort.InferenceSession(str(YUNET), providers=["CPUExecutionProvider"])
 
     @torch.no_grad()
-    def find(self, image: Image.Image, mark: float = MARK, inside: float = INSIDE) -> list[dict]:
+    def find(self, image: Image.Image, mark: float = MARK, inside: float = INSIDE, behind: bool = True) -> list[dict]:
         """Things and faces in `image`, in the form finder/own.py's find gives:
         [{"box": (left, top, right, bottom) in pixels, "label": "person", "sure": 0.93}], surest first."""
         image = image.convert("RGB")
@@ -139,18 +140,37 @@ class Finders:
                  for p, k, (cx, cy, w, h) in zip(sure, kind, boxes) if p > (FACE_MARK if names[k] == "face" else mark)]
         if self.taught is None:
             found += [{"box": box, "label": "face", "sure": p} for p, box in faces(self.yunet, image)]
+        found.sort(key=lambda f: f["sure"], reverse=True)
         area = lambda b: max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
-        kept: list[dict] = []
-        for f in sorted(found, key=lambda f: f["sure"], reverse=True):
-            if f["label"] == "face":  # of two boxes on one face, the surer stays
-                again = any(k["label"] == "face" and own.shared(f["box"], k["box"]) >= FACE_SAME for k in kept)
-            else:  # a box that lies mostly inside a surer box of the same kind is a part of that thing, or the same thing again
-                again = any(
-                    k["label"] == f["label"] and area((max(f["box"][0], k["box"][0]), max(f["box"][1], k["box"][1]), min(f["box"][2], k["box"][2]), min(f["box"][3], k["box"][3]))) >= inside * area(f["box"])
-                    for k in kept
-                )
-            if not again:
+        within = lambda a, b: area((max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3]))) / max(area(a), 1e-9)  # share of a that lies in b
+        faces_kept: list[dict] = []
+        for f in found:  # of two boxes on one face, the surer stays
+            if f["label"] == "face" and not any(own.shared(f["box"], k["box"]) >= FACE_SAME for k in faces_kept):
+                faces_kept.append(f)
+
+        # A box that lies mostly inside a surer box of the same kind is a part of that thing, or the same thing again.
+        kept, dropped = [], []
+        for f in found:
+            if f["label"] == "face":
+                if any(f is k for k in faces_kept):
+                    kept.append(f)
+            elif any(k["label"] == f["label"] and within(f["box"], k["box"]) >= inside for k in kept):
+                dropped.append(f)
+            else:
                 kept.append(f)
+
+        def another_person(f: dict) -> bool:
+            """Someone sitting behind another person: the box holds a face, every box it lies in holds a different face
+            too, and no person already kept is the one with this face. Half a person has no second face to show."""
+            mine = [a for a in faces_kept if within(a["box"], f["box"]) >= FACE_IN]
+            has_another = lambda k: any(within(b["box"], k["box"]) >= FACE_IN and within(b["box"], f["box"]) < FACE_OUT for b in faces_kept)
+            holds_mine = lambda k: any(within(a["box"], k["box"]) >= FACE_IN for a in mine)
+            return bool(mine) and all(has_another(k) or (within(f["box"], k["box"]) < inside and not holds_mine(k)) for k in kept if k["label"] == "person")
+
+        for f in dropped:
+            if behind and f["label"] == "person" and another_person(f):
+                kept.append(f)
+        kept.sort(key=lambda f: f["sure"], reverse=True)
         return [{"box": (round(f["box"][0] * W), round(f["box"][1] * H), round(f["box"][2] * W), round(f["box"][3] * H)), "label": f["label"], "sure": f["sure"]} for f in kept]
 
 

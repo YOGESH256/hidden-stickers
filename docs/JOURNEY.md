@@ -289,7 +289,7 @@ box of the same kind dropped, of two boxes on one face the surer kept.
 | Weak spot | Detail |
 |---|---|
 | No "other things" | The old finder also boxed things outside COCO's 80 kinds (a hat, a toy), learned from Florence-2. D-FINE nano cannot |
-| The inside-box rule | Fixes doubled people; costs about 3 good stickers in 100 on the exam, and can drop a person standing in front of another |
+| The inside-box rule | Fixes doubled people; costs about 3 good stickers in 100 on the exam. It also dropped real people sitting behind someone. Since 22 December such a person is brought back when their face would otherwise be on no person's sticker (`docs/results/23_second_person.txt`: 6 of 500 exam photos change, 19 things with a good sticker become 20). Someone behind another whose face the finder does not see is still dropped |
 | The judge | See section 10 |
 | The taught finder finds fewer everyday things | 82.2% against 83.7% for the makers' model at the app's pass mark, and 77.8% against 79.4% good stickers through the whole chain. The cause is not proven (TEACHING_FACES.md, section 9) |
 | Phones | Timed on an M1 laptop only |

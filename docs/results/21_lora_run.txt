@@ -1,0 +1,39 @@
+The real LoRA run on Colab, 22 December 2026.
+Notebook: colab/dfine_faces_lora.ipynb. LoRA code: scripts/diagnostics/dfine_official_lora.py.
+This is the block the notebook printed at the end, as pasted by the owner.
+
+======================================================================
+graphics card: Tesla T4 | LoRA rank 16 | passes run: 10 of 10 | examined: pass 10 (the last pass, decided beforehand)
+LoRA: {'layers with an add-on': 128, 'naming layers with a new-row part': 5, 'norm layers locked': 79} | 0.59 million numbers trained, 3.78 million frozen | rank 16, scale 2.0
+ON THE 213 HELD-BACK PHOTOS (for watching only; few photos, so a point up or down means little):
+  before   the 80 kinds found 84.7% at 0.4, 90.4% at 0.3 | big faces 0% at 0.3, 0% at 0.4 | all faces 0% | face boxes on a face 0%
+  pass 1   the 80 kinds found 83.6% at 0.4, 89.1% at 0.3 | big faces 77% at 0.3, 74% at 0.4 | all faces 85% | face boxes on a face 46%
+  pass 2   the 80 kinds found 83.1% at 0.4, 89.5% at 0.3 | big faces 86% at 0.3, 86% at 0.4 | all faces 91% | face boxes on a face 53%
+  pass 3   the 80 kinds found 82.6% at 0.4, 88.8% at 0.3 | big faces 83% at 0.3, 83% at 0.4 | all faces 90% | face boxes on a face 56%
+  pass 4   the 80 kinds found 82.1% at 0.4, 87.8% at 0.3 | big faces 83% at 0.3, 83% at 0.4 | all faces 92% | face boxes on a face 48%
+  pass 5   the 80 kinds found 81.8% at 0.4, 88.5% at 0.3 | big faces 83% at 0.3, 83% at 0.4 | all faces 92% | face boxes on a face 51%
+  pass 6   the 80 kinds found 80.8% at 0.4, 88.2% at 0.3 | big faces 86% at 0.3, 86% at 0.4 | all faces 93% | face boxes on a face 52%
+  pass 7   the 80 kinds found 81.9% at 0.4, 87.6% at 0.3 | big faces 89% at 0.3, 86% at 0.4 | all faces 95% | face boxes on a face 50%
+  pass 8   the 80 kinds found 81.0% at 0.4, 87.2% at 0.3 | big faces 83% at 0.3, 83% at 0.4 | all faces 93% | face boxes on a face 49%
+  pass 9   the 80 kinds found 82.5% at 0.4, 89.0% at 0.3 | big faces 86% at 0.3, 83% at 0.4 | all faces 93% | face boxes on a face 59%
+  pass 10  the 80 kinds found 82.9% at 0.4, 87.4% at 0.3 | big faces 83% at 0.3, 83% at 0.4 | all faces 93% | face boxes on a face 60%
+ON THE 500 EXAM PHOTOS:
+  before   the 80 kinds found 83.7% at 0.4, 88.2% at 0.3 | big faces 0% at 0.3, 0% at 0.4 | all faces 0% | face boxes on a face 0%
+  pass 10  the 80 kinds found 82.3% at 0.4, 87.2% at 0.3 | big faces 93% at 0.3, 92% at 0.4 | all faces 90% | face boxes on a face 73%
+  the first run, every weight free, for comparison: pass 10: the 80 kinds found 83.6% at 0.4, 87.5% at 0.3, big faces 92% | pass 14: 82.1% and 86.7%, big faces 92%
+  the 80 kinds against stock: -1.4 points at pass mark 0.4, -1.0 at 0.3 (the first run: -1.5 and -0.7 at pass 7, -1.6 and -1.5 at pass 14)
+  PASS MARK (set beforehand: within half a point of stock at 0.4, and 85% of the big faces): FAILED
+  COCO's standard marks, the 80 kinds: before {'AP': 0.462, 'AP50': 0.638, 'small': 0.246, 'medium': 0.498, 'large': 0.646} | pass 10 {'AP': 0.448, 'AP50': 0.624, 'small': 0.242, 'medium': 0.487, 'large': 0.632} | the first run: 0.445 at pass 7, 0.442 at pass 14
+  COCO's standard marks, faces alone (YuNet drew the true faces): {'AP': 0.59, 'AP50': 0.897, 'small': 0.464, 'medium': 0.64, 'large': 0.619} | the first run: 0.540 at pass 7, 0.599 at pass 14
+BROWSER FILE:
+the finder answers with scores (1, 300, 81) and boxes (1, 300, 4)
+written: /content/drive/MyDrive/hidden-stickers/dfine_faces_lora/dfine_faces_lora.onnx  15.5 MB
+file against the model on one photo: largest difference among the 20 surest guesses 0.00001; guesses above 0.4: model 3, file 3
+this session: 94 minutes | everything is in /content/drive/MyDrive/hidden-stickers/dfine_faces_lora
+======================================================================
+
+Reading:
+- FAILED the mark set beforehand. Faces passed (93% of big faces). The 80 kinds did not (-1.4 points, the mark allowed -0.5).
+- LoRA and full fine-tuning end in the same place on the exam: 82.3% against 82.2% (pass 7) and 82.1% (pass 14).
+- In this run the 80 old rows of the naming layers could not change and the norm layers were locked.
+  The loss happened anyway, so neither of those is the cause.
