@@ -21,7 +21,7 @@
   <div class="bench">
     <section>
       <p class="label">The photo</p>
-      <button id="drop" type="button" aria-label="Choose a photo">
+      <label id="drop">
         <span class="tape"></span>
         <div class="print"><div class="frame" id="frame">
           <div class="invite" id="invite">
@@ -30,11 +30,11 @@
             or tap to choose, or paste one.<br>JPG, PNG or WebP.
           </div>
           <img id="photo" alt="Your photo" hidden>
+          <input id="file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a photo">
           <div id="boxes"></div>
           <div class="scan"></div>
         </div></div>
-      </button>
-      <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      </label>
 
       <p class="note">The first photo downloads the models once, about 56 MB.</p>
     </section>

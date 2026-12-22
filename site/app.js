@@ -703,7 +703,6 @@ function start() {
     $("photo").src = url; $("photo").hidden = false; $("invite").hidden = true;
     make(f).catch(() => {});
   };
-  drop.onclick = () => file.click();
   file.onchange = () => { go(file.files[0]); file.value = ""; };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
   drop.ondragleave = () => drop.classList.remove("over");
