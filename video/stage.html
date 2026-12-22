@@ -79,10 +79,10 @@ scene(0, line.drop.start - .12, box => {
   const mark = el(wordmark, box); css(mark, { left: "50%", top: "42px" });
   const ends = [[50, 580, 320, -7], [715, 480, 335, 5], [390, 200, 330, 3], [60, 215, 330, -4], [395, 590, 310, 6]]; // where each one flies to: left, top, size, tilt
   const st = p.r.stickers.map((s, n) => ({ s, node: art(box, "picnic", s), end: ends[n] }));
-  const go = word("hook", "sees");
+  const go = .25;
   return t => {
-    css(mark, { transform: `translateX(-50%) rotate(-2deg) scale(${pop(part(t, .1, .5))})` });
-    css(p.node, { transform: `scale(${mix(.9, 1, out(part(t, 0, .6)))})`, opacity: part(t, 0, .25) });
+    css(mark, { transform: 'translateX(-50%) rotate(-2deg)' }); // the very first picture is already complete: it is what a feed shows
+    
     css(dark, { opacity: .55 * smooth(part(t, go, .6)) });
     st.forEach(({ s, node, end }, n) => {
       const e = out(part(t, go + .1 + n * .22, .8)), [x, y, side] = [90 + s.at[0] * p.k, 178 + s.at[1] * p.k, s.at[2] * p.k];
@@ -107,7 +107,7 @@ scene(line.drop.start - .12, line.three.start - .1, box => {
     const a = smooth(part(t, word("sheet", "eight") + .55, .9)), b = smooth(part(t, line.local.start - .1, .9));
     const drift = part(t, word("sheet", "eight") + 1.4, line.local.start - word("sheet", "eight") - 1.4);
     const far = smooth(part(t, FILM_AT + film.dropped + .9, 1));
-    const at = i => mix(mix(mix(views.near[i], views.whole[i], far), views.sheet[i] + (i === 2 ? smooth(drift) * 215 : 0), a), views.local[i], b);
+    const at = i => mix(mix(mix(views.near[i], views.whole[i], far), views.sheet[i] + (i === 2 ? smooth(drift) * 30 : 0), a), views.local[i], b);
     const k = at(0), x = Math.min(at(1), 1100 - 1000 / k), y = Math.min(at(2), Math.max(0, 1000 - 876 / k));
     css(imgs[n], { transform: `scale(${k}) translate(${-Math.max(0, x)}px,${-Math.max(0, y)}px)` });
     css(tag, { opacity: part(t, line.drop.start, .3) * (1 - part(t, word("sheet", "eight") + .4, .3)) });
@@ -175,8 +175,8 @@ scene(line.judge.start - .1, line.own.start - .12, box => {
 // ---- 4. how it got there
 scene(line.own.start - .12, line.faces.start - .1, box => {
   css(el('<h2>Things found, out of 100</h2>', box), { left: "80px", top: "96px" });
-  css(el('<div style="font:600 30px var(--round);color:var(--soft)">Same 500 test photos, the 5 surest boxes of each</div>', box), { left: "82px", top: "176px" });
-  const bars = [["My own finder", "7.9 million numbers", 52, word("own", "about"), 270, "#b3a99b", line.own.start], ["D-FINE nano, open source", "3.8 million numbers", 74, word("dfine", "three"), 580, "var(--pink)", line.dfine.start]].map(([name, size, value, at, y, colour, from]) => ({ value, at, from,
+  css(el('<div style="font:600 30px var(--round);color:var(--soft)">Same 500 photos, same number of boxes for both</div>', box), { left: "82px", top: "176px" });
+  const bars = [["My own finder", "", 52, line.own.start + .9, 270, "#b3a99b", line.own.start], ["D-FINE nano, open source", "half the parameters", 74, line.dfine.start + 1.5, 580, "var(--pink)", line.dfine.start]].map(([name, size, value, at, y, colour, from]) => ({ value, at, from,
     node: el(`<div style="left:80px;top:${y}px;width:920px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px"><span style="font:800 42px var(--round)">${name}</span><span style="font:600 28px var(--round);color:var(--soft)">${size}</span></div>
       <div class="bar" style="background:var(--line);position:relative;overflow:hidden"><div class="bar f" style="background:${colour};width:0"></div></div><div class="n" style="font:800 74px var(--round);position:absolute;top:80px;color:#fff"></div></div>`, box) }));
   return t => bars.forEach(({ node, value, at, from }) => {
@@ -197,10 +197,10 @@ scene(line.faces.start - .1, line.cost.start - .1, box => {
 });
 scene(line.cost.start - .1, line.close.start - .15, box => {
   css(el('<h2>The cost: about 1.5 in 100</h2>', box), { left: "80px", top: "84px" });
-  css(el('<div style="font:600 30px var(--round);color:var(--soft)">everyday things it no longer finds</div>', box), { left: "82px", top: "160px" });
+  css(el('<div style="font:600 30px var(--round);color:var(--soft)">fewer everyday things found than before</div>', box), { left: "82px", top: "160px" });
   const dots = [];
   for (let n = 0; n < 100; n++) dots.push(css(el('<div class="dot"></div>', box), { left: 204 + (n % 10) * 69 + "px", top: 232 + Math.floor(n / 10) * 69 + "px" }));
-  const lost = { 34: 1, 71: .5 }, at = word("cost", "misses");
+  const lost = { 34: 1, 71: .5 }, at = word("cost", "fewer");
   return t => dots.forEach((d, n) => {
     const a = part(t, line.cost.start + n * .006, .25), k = lost[n] ? smooth(part(t, at + (n === 71 ? .35 : 0), .5)) : 0;
     const gone = lost[n] === .5 ? `linear-gradient(90deg, var(--mint) 50%, transparent 50%)` : "transparent";
@@ -212,16 +212,16 @@ scene(line.cost.start - .1, line.close.start - .15, box => {
 scene(line.close.start - .15, 1e9, box => {
   const mark = css(el(wordmark, box), { left: "50%", top: "404px" });
   const link = css(el('<div style="font:800 46px var(--round);background:var(--pink);color:#fff;padding:20px 40px;border-radius:24px;box-shadow:0 7px 0 #c4185a;white-space:nowrap">hidden-stickers.pages.dev</div>', box), { left: "50%", top: "548px" });
-  const facts = css(el('<div class="tag" style="font-size:28px"><b>&#9679;</b> 3 models, 41 MB, nothing uploaded</div>', box), { left: "50%", top: "672px" });
-  const credit = css(el('<div style="font:600 19px/1.4 var(--round);color:var(--soft);text-align:center;white-space:nowrap">Finder: D-FINE nano (Apache 2.0). Voice: Kokoro-82M. Photos: StockSnap and rawpixel (CC0).</div>', box), { left: "50%", top: "896px", transform: "translateX(-50%)" });
-  const all = [["cat", 0, 60, 40, 330, -6], ["friends", 1, 390, 20, 320, 3], ["husky", 0, 710, 60, 330, 6], ["moto", 0, 26, 640, 250, -5], ["couple", 2, 806, 640, 250, 5]].map(([name, n, x, y, side, tilt]) => ({ node: css(art(box, name, found[name].stickers[n]), { left: x + "px", top: y + "px", width: side + "px" }), tilt }));
+  const facts = css(el('<div class="tag" style="font-size:28px"><b>&#9679;</b> Free. Nothing is uploaded.</div>', box), { left: "50%", top: "672px" });
+  const credit = css(el('<div style="font:600 21px/1.4 var(--round);color:var(--soft);text-align:center;white-space:nowrap">Finder: D-FINE nano (Apache 2.0). Voice: Kokoro-82M. Photos: StockSnap and rawpixel (CC0).</div>', box), { left: "50%", top: "896px", transform: "translateX(-50%)" });
+  const all = [["cat", 0, 60, 40, 330, -6], ["friends", 1, 390, 20, 320, 3], ["husky", 0, 710, 60, 330, 6], ["picnic", 4, 26, 650, 250, -5], ["couple", 2, 806, 640, 250, 5]].map(([name, n, x, y, side, tilt]) => ({ node: css(art(box, name, found[name].stickers[n]), { left: x + "px", top: y + "px", width: side + "px" }), tilt }));
   return t => {
     const s = line.close.start;
     all.forEach(({ node, tilt }, n) => css(node, { transform: `rotate(${tilt + Math.sin(t * 1.8 + n) * 1.5}deg) scale(${pop(part(t, s + n * .12, .45))})` }));
     css(mark, { transform: `translateX(-50%) rotate(-2deg) scale(${pop(part(t, s - .1, .45))})` });
     css(facts, { transform: "translateX(-50%)", opacity: part(t, s + .5, .4) });
     const k = part(t, word("close", "try") - .1, .5); css(link, { transform: `translateX(-50%) scale(${pop(k) * (1 + .03 * Math.sin(t * 5) * (k >= 1))})` });
-    css(credit, { opacity: part(t, line.close.end, .5) });
+    css(credit, { opacity: part(t, s + 1, .4) });
   };
 });
 
@@ -251,7 +251,7 @@ window.draw = t => {
 };
 /* When a sound belongs with the picture: read by video/render.mjs. */
 window.sounds = [
-  ...[0, 1, 2, 3, 4].map(n => ["pop", word("hook", "sees") + .15 + n * .22]),
+  ...[0, 1, 2, 3, 4].map(n => ["pop", .4 + n * .22]),
   ["tap", FILM_AT + film.dropped], ["pop", FILM_AT + film.finished + .1], ["pop", FILM_AT + film.finished + .3], ["pop", FILM_AT + film.finished + .5],
   ...[0, 1, 2].map(n => ["tap", line.three.start + n * .3 + .1]),
   ...[0, 1, 2, 3, 4].map(n => ["tap", line.find.start + .8 + n * .2]),

@@ -16,7 +16,7 @@ THE FINDER (where most of the work went)
 1. My own: the U-Net's encoder with a CenterNet-style head. On 500 held-out COCO photos it found about half of the things.
 2. Six ideas to fix it: 3x the photos, feature distillation from Florence-2, a probe of DINOv2 as a second teacher, an IoU-style box loss, input size 224 to 320, a pretrained EfficientNet-B0 backbone. The best gained 2 points.
 3. Sanity checks: it could memorise 200 photos (98%), yet had learned only 6 in 10 of its own training photos. Under-trained, not badly designed.
-4. D-FINE nano, open source and half the size, on the same exam: 74% found against my 52%. I switched. Good stickers went from 61 to 78 per 100 things, time per photo from 1.2 s to 0.6 s. Exported in FP32, because FP16 shifted its confidence scores.
+4. D-FINE nano, open source and half the parameters, on the same exam: 74% found against my 52%. I switched. Good stickers went from 61 to 78 per 100 things, time per photo from 1.2 s to 0.6 s. Exported in FP32, because FP16 shifted its confidence scores.
 5. It knew 80 classes and no faces. I added an 81st output, used YuNet's face boxes on 9,065 COCO photos as labels, and fine-tuned every weight. Faces matched YuNet. The old classes lost 1.5 points (COCO AP 0.462 to 0.445).
 6. LoRA, rank 16, with the old class rows frozen and BatchNorm locked: faces as good, the same loss. So those two are not the cause. I am still finding out what is.
 

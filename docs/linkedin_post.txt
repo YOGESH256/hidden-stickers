@@ -26,7 +26,7 @@ THE FINDER (where most of the work went)
 1. My own: the U-Net's encoder with a CenterNet-style head. On 500 held-out COCO photos it found about half of the things.
 2. Six ideas to fix it: 3x the photos, feature distillation from Florence-2, a probe of DINOv2 as a second teacher, an IoU-style box loss, input size 224 to 320, a pretrained EfficientNet-B0 backbone. The best gained 2 points.
 3. Sanity checks: it could memorise 200 photos (98%), yet had learned only 6 in 10 of its own training photos. Under-trained, not badly designed.
-4. D-FINE nano, open source and half the size, on the same exam: 74% found against my 52%. I switched. Good stickers went from 61 to 78 per 100 things, time per photo from 1.2 s to 0.6 s. Exported in FP32, because FP16 shifted its confidence scores.
+4. D-FINE nano, open source and half the parameters, on the same exam: 74% found against my 52%. I switched. Good stickers went from 61 to 78 per 100 things, time per photo from 1.2 s to 0.6 s. Exported in FP32, because FP16 shifted its confidence scores.
 5. It knew 80 classes and no faces. I added an 81st output, used YuNet's face boxes on 9,065 COCO photos as labels, and fine-tuned every weight. Faces matched YuNet. The old classes lost 1.5 points (COCO AP 0.462 to 0.445).
 6. LoRA, rank 16, with the old class rows frozen and BatchNorm locked: faces as good, the same loss. So those two are not the cause. I am still finding out what is.
 
@@ -65,7 +65,7 @@ Three times more training photos. A big model (Florence-2) as a teacher. A secon
 Could the model memorise 200 photos? Yes, 98%. Had it learned its own training photos? Only 6 in 10. So the design was fine. It had seen far too little: under 1 million photo views, where published small detectors get 16 to 35 million.
 
 4. An open-source model on the same exam
-D-FINE nano, half the size of mine, found 74% where mine found 52%. I switched. Good stickers went from 61 to 78 in every 100 things, and time per photo from 1.2 s to 0.6 s.
+D-FINE nano, half the parameters of mine, found 74% where mine found 52%. I switched. Good stickers went from 61 to 78 in every 100 things, and time per photo from 1.2 s to 0.6 s.
 
 5. Teaching it something new
 It knew 80 kinds of thing and no faces. I fine-tuned it on 9,065 photos to add faces as an 81st kind, keeping the old kinds in every lesson so it would not forget them. It learned faces well. It still lost about 1.5 in every 100 of the things it used to find.
@@ -115,7 +115,7 @@ Decode the ground truth back into boxes: 100%. Overfit 200 photos: 98%. Score it
 The model could learn. It was under-trained: 0.9M image views against 16 to 35M for published small detectors.
 
 4. An open-source baseline on my own exam
-D-FINE nano: DETR-style, 300 queries, 3.8M parameters, half the size of mine. 74% found against my 52% at an equal box budget. I switched. Good stickers went from 61 to 78 per 100 objects, time per photo from 1.2 s to 0.6 s. The FP16 export shifted its confidence scores, so the browser runs FP32.
+D-FINE nano: DETR-style, 300 queries, 3.8M parameters, half the parameters of mine. 74% found against my 52% at an equal box budget. I switched. Good stickers went from 61 to 78 per 100 objects, time per photo from 1.2 s to 0.6 s. The FP16 export shifted its confidence scores, so the browser runs FP32.
 
 5. Teaching it a new class
 It knew COCO's 80 classes and no faces. I widened the class heads to 81 outputs, pseudo-labelled faces on 9,065 COCO photos with YuNet, kept every original box as rehearsal, and fine-tuned all weights on a T4. Faces matched YuNet (42 of 45). The old classes lost 1.5 points of recall (COCO AP 0.462 to 0.445).
@@ -155,7 +155,7 @@ Getting here took several tries.
 
 First I trained my own finder on a MacBook. It found about half of the things in photos it had never seen. I tried six ideas to improve it. None of them moved it.
 
-Then I put an open-source finder of half the size, D-FINE nano, through the same exam. It found nearly 9 in 10. I switched. Good stickers went from 61 to 78 in every 100 things, and time per photo went from 1.2 s to 0.6 s.
+Then I put an open-source finder of half the parameters, D-FINE nano, through the same exam. It found nearly 9 in 10. I switched. Good stickers went from 61 to 78 in every 100 things, and time per photo went from 1.2 s to 0.6 s.
 
 That finder knew 80 kinds of thing and no faces. So I fine-tuned it to learn faces as an 81st kind. One model now does what two did.
 
@@ -184,7 +184,7 @@ https://hidden-stickers.pages.dev
 
 Three small models, about 41 MB: one finds things and faces, one cuts them out, one picks the best.
 
-My own finder found half of the things in new photos, and six attempts to improve it changed nothing. An open-source one of half the size (D-FINE nano) found 9 in 10 on my own exam. I switched, then fine-tuned it to find faces as well.
+My own finder found half of the things in new photos, and six attempts to improve it changed nothing. An open-source one of half the parameters (D-FINE nano) found 9 in 10 on my own exam. I switched, then fine-tuned it to find faces as well.
 
 It cost about 1.5 in 100 of the things it used to find. Full fine-tuning and LoRA both. Still working out why.
 
@@ -198,7 +198,7 @@ OTHER FIRST LINES TO TRY (the first line is what shows before "see more")
 =====================================================================
 
   I wanted to know how far small open-source models go on a device.
-  My own model found half. A free one of half the size found 9 in 10.
+  My own model found half. A free one of half the parameters found 9 in 10.
   I taught an open-source model a new trick. It forgot a little of the old ones.
 
 

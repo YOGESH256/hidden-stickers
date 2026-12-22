@@ -17,7 +17,7 @@ out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 script = json.loads((Path(__file__).parent / "script.json").read_text())
 pipe = KPipeline(lang_code=script["voice"][0], repo_id="hexgrad/Kokoro-82M")
-sound, now, lines = [np.zeros(int(0.5 * RATE), np.float32)], 0.5, []
+sound, now, lines = [np.zeros(int(0.2 * RATE), np.float32)], 0.2, []
 for line in script["lines"]:
     start, words = now, []
     for part in pipe(line.get("speak", line["say"]), voice=script["voice"], speed=script["speed"]):
