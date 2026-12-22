@@ -333,16 +333,57 @@ For the 2,650 things both finders can box:
 
 | | Stock | Taught |
 |---|---|---|
-| How sure, on average | 0.502 | 0.500 |
+| How sure, on average (of the best-fitting box; see the second correction below) | 0.502 | 0.500 |
 | Right name | 83.3% | 83.2% |
 | How well the box fits (overlap with the true box) | 0.884 | 0.878 |
 
 **Reading.**
 
 - **The loss is just as large in photos with no person and no face.** So face boxes are not pushing other things out. Whatever went wrong affects every kind of photo.
-- **Where both finders see a thing, they agree**: same sureness, same name, nearly the same box.
+- **Where both finders see a thing, they agree** on the name and nearly on the box. On sureness see the second correction below.
 - **The loss is at the margin.** 133 things are found by one finder and not the other, mostly the harder "other things". The taught finder lost 90 of these and gained 43. It behaves like the stock finder shaken slightly, with twice as many losses as gains.
 - **A correction.** An earlier version of this section said the taught finder was "0.08 less sure of the same box". That figure came from boxes picked because the stock finder was sure of them, which makes any other finder look less sure. Measured fairly, on true things, sureness is unchanged.
+- **A second correction (22 December).** "Sureness is unchanged" was also wrong. The table above reads the sureness of the box that *fits* each thing best. A finder often has several boxes on one thing, and the best-fitting one is not always the surest. Reading the **surest** fitting box, which is the one the pass mark acts on, the taught finder is a little less sure (next part).
+
+### What happened to each lost thing
+
+Script: `scripts/diagnostics/why_lost.py`. Printout: `docs/results/22_why_lost.txt`. Same photos, same finders, same number of boxes a photo.
+
+**The 90 things only the stock finder boxes.** What the taught finder has on them:
+
+| In the taught finder | Things |
+|---|---|
+| A fitting box is there, with sureness within 0.1 of the pass mark | 57 |
+| A fitting box is there, with sureness further below | 30 |
+| A box is near but fits badly | 3 |
+| No box near at all | 0 |
+
+The other way round, all 43 things only the taught finder boxes have a fitting box in the stock finder too, 38 of them within 0.1 of the pass mark.
+
+**How the sureness moved**, for the 2,650 things both box, by their surest fitting box:
+
+| Average sureness of the two | Things | Taught minus stock | Share that moved down |
+|---|---|---|---|
+| 0.05 to 0.30 | 186 | −0.014 | 53% |
+| 0.30 to 0.40 | 147 | −0.053 | 76% |
+| 0.40 to 0.50 | 187 | −0.031 | 61% |
+| 0.50 to 0.70 | 391 | −0.031 | 65% |
+| 0.70 to 1.00 | 1,739 | −0.013 | 71% |
+| All | 2,650 | −0.019 | 69% |
+
+**By size of the thing:** small (under 5% of the photo) −2.3 points, medium −1.8, large −0.5.
+
+**By how common the kind is in the lessons:** person −1.2; the 8 next commonest kinds −1.0; 49 kinds with 400 to 1,000 boxes −2.3; 12 kinds with 200 to 400 boxes −2.8; the 10 rarest kinds 0.0 (only 53 things, too few to read). No clear pattern.
+
+**What the boxes are spent on**, a photo: first box on a thing 3.14 (stock) and 3.09 (taught); a second box on a thing 0.43 and 0.43; on something else 1.60 and 1.61.
+
+**Reading.**
+
+- **The taught finder is not blind to the lost things.** 87 of the 90 still have a box that fits. It is less sure of them, mostly by under 0.1, and they slip under the pass mark.
+- **It is a little less sure of true things in general**: 0.02 on average, 0.03 to 0.05 for things near the pass mark, and 7 in 10 things moved down. Its boxes on other things did not drop by as much, so the order of its boxes got slightly worse. That is also what COCO's standard mark measures, and it fell from 0.462 to 0.445.
+- **It is not doubled boxes**, and (from the table above) not faces crowding things out, and not worse-fitting boxes.
+- **Small and medium things carry the loss.**
+- This says **what** changed, not **why**. The why still needs the control run.
 
 This does not yet say whether learning faces caused it or the way of training did. Faces could still cost the model capacity everywhere. Only a control run without faces separates the two (section 9).
 
@@ -636,6 +677,8 @@ On the 500 exam photos, last pass:
 | I said the taught finder was "less sure" and that marks "bounce" between passes | The thing-by-thing check (section 8): sureness is unchanged, and the bounce was two different photo sets disagreeing | Corrected in section 8 |
 | The method options (full fine-tuning, LoRA, distillation, a separate model) were never laid out before the first paid run, and when asked I said LoRA was probably not the right first choice | The owner asked; the Mac trial then gave LoRA an edge | Trial recorded in section 9; a real LoRA run is on the list |
 | After the Mac trial I expected LoRA to forget less on the real run | The real run: it lost 1.4 points, the same as full fine-tuning | Recorded in section 9. A 50-photo trial did not predict the real run |
+| I "corrected" the less-sure claim to "sureness is unchanged", reading the sureness of the best-fitting box instead of the surest fitting one | Building the next check, a band of things showed impossible numbers | Section 8, second correction: the finder is about 0.02 less sure of true things |
+| A script still pointed at `site/models/dfine.onnx` as the stock finder after that file became the taught one | Reading the script before reusing it | It now reads the copy kept in `runs/site_before_faces/` |
 | Three causes named from what "fits", none isolated | The user pointed it out | A notebook with a control run and outcomes written down beforehand |
 
 ## 11. What is established, and what is not
