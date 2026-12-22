@@ -1,7 +1,7 @@
 # The explainer video
 
 A 59 second square video (1080 x 1080) of what the app does, with the real app filmed at its real speed.
-The video itself is `runs/video/hidden_stickers.mp4`. It is not in git, because it shows people.
+The video itself is `runs/video/hidden_stickers.mp4`. It is not in git: it is a large file that these scripts can make again.
 
 | File | Job |
 |---|---|
@@ -18,10 +18,10 @@ Needs Node 22 or newer, Chrome, ffmpeg and a Python that has `kokoro`. Photos go
 
 ```sh
 .venv/bin/python scripts/serve_site.py --port 8010 --keep --test-dir runs/video   # leave running
-node video/try_photos.mjs http://localhost:8010/ runs/video/found group picnic cat moto couple husky
+node video/try_photos.mjs http://localhost:8010/ runs/video/found friends picnic cat moto couple husky
 .venv/bin/python video/place.py runs/video picnic cat
 HF_HUB_OFFLINE=1 <python with kokoro> video/voice.py runs/video/voice
-node video/film_app.mjs http://localhost:8010/ runs/video/film group.jpg
+node video/film_app.mjs http://localhost:8010/ runs/video/film friends.jpg
 node video/render.mjs runs/video                  # or: --at 2,9.5,30  for single pictures
 ```
 
@@ -29,9 +29,11 @@ After changing only words, run `voice.py` and `render.mjs`: the pictures follow 
 
 ## Photos
 
+Only free photos from the web. None of the owner's own photos may be used here.
+
 | Name | From | Licence |
 |---|---|---|
-| `group` | The owner's own photo | shown with the owner's say |
+| `friends` | https://stocksnap.io/photo/group-friends-M16QHPDGYJ (Helena Lopes) | CC0 |
 | `picnic` | https://stocksnap.io/photo/friends-picnic-3IVBNKC2JH (Helena Lopes) | CC0 |
 | `couple` | https://stocksnap.io/photo/senior-couple-CUVC2INVAV | CC0 |
 | `husky` | https://stocksnap.io/photo/husky-animal-VS1UAW8WLU | CC0 |

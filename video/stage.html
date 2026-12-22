@@ -104,13 +104,13 @@ scene(line.drop.start - .12, line.three.start - .1, box => {
   return t => {
     let n = 0; while (n + 1 < film.frames.length && film.frames[n + 1][1] <= t - FILM_AT) n++;
     imgs[shown].style.visibility = "hidden"; imgs[n].style.visibility = "visible"; shown = n;
-    const a = smooth(part(t, word("sheet", "nine") + .55, .9)), b = smooth(part(t, line.local.start - .1, .9));
-    const drift = part(t, word("sheet", "nine") + 1.4, line.local.start - word("sheet", "nine") - 1.4);
+    const a = smooth(part(t, word("sheet", "eight") + .55, .9)), b = smooth(part(t, line.local.start - .1, .9));
+    const drift = part(t, word("sheet", "eight") + 1.4, line.local.start - word("sheet", "eight") - 1.4);
     const far = smooth(part(t, FILM_AT + film.dropped + .9, 1));
     const at = i => mix(mix(mix(views.near[i], views.whole[i], far), views.sheet[i] + (i === 2 ? smooth(drift) * 215 : 0), a), views.local[i], b);
     const k = at(0), x = Math.min(at(1), 1100 - 1000 / k), y = Math.min(at(2), Math.max(0, 1000 - 876 / k));
     css(imgs[n], { transform: `scale(${k}) translate(${-Math.max(0, x)}px,${-Math.max(0, y)}px)` });
-    css(tag, { opacity: part(t, line.drop.start, .3) * (1 - part(t, word("sheet", "nine") + .4, .3)) });
+    css(tag, { opacity: part(t, line.drop.start, .3) * (1 - part(t, word("sheet", "eight") + .4, .3)) });
   };
 });
 
@@ -188,7 +188,7 @@ scene(line.own.start - .12, line.faces.start - .1, box => {
 scene(line.faces.start - .1, line.cost.start - .1, box => {
   css(el('<h2>It knew 80 kinds of thing.</h2>', box), { left: "80px", top: "56px" });
   const extra = css(el('<h2 style="color:var(--pink)">Now it knows 81.</h2>', box), { left: "80px", top: "124px" });
-  const p = print(box, "group", 128, 246, 824, 0, false), at = word("faces", "faces");
+  const p = print(box, "friends", 128, 246, 824, 0, false), at = word("faces", "faces");
   const faces = p.r.stickers.filter(s => s.label === "face").sort((a, b) => a.box[0] - b.box[0]).map(s => { const b = s.box.map(v => v * p.k); return el(`<div class="box" style="left:${b[0]}px;top:${b[1]}px;width:${b[2] - b[0]}px;height:${b[3] - b[1]}px"></div>`, p.in); });
   return t => {
     css(extra, { opacity: part(t, at - .15, .25), transform: `translateY(${(1 - out(part(t, at - .15, .35))) * 20}px)` });
@@ -213,8 +213,8 @@ scene(line.close.start - .15, 1e9, box => {
   const mark = css(el(wordmark, box), { left: "50%", top: "404px" });
   const link = css(el('<div style="font:800 46px var(--round);background:var(--pink);color:#fff;padding:20px 40px;border-radius:24px;box-shadow:0 7px 0 #c4185a;white-space:nowrap">hidden-stickers.pages.dev</div>', box), { left: "50%", top: "548px" });
   const facts = css(el('<div class="tag" style="font-size:28px"><b>&#9679;</b> 3 models, 41 MB, nothing uploaded</div>', box), { left: "50%", top: "672px" });
-  const credit = css(el('<div style="font:600 19px/1.4 var(--round);color:var(--soft);text-align:center;white-space:nowrap">Finder: D-FINE nano (Apache 2.0). Voice: Kokoro-82M. Photos: my own, StockSnap and rawpixel (CC0).</div>', box), { left: "50%", top: "896px", transform: "translateX(-50%)" });
-  const all = [["cat", 0, 60, 40, 330, -6], ["group", 0, 390, 20, 320, 3], ["husky", 0, 710, 60, 330, 6], ["moto", 0, 26, 640, 250, -5], ["couple", 2, 806, 640, 250, 5]].map(([name, n, x, y, side, tilt]) => ({ node: css(art(box, name, found[name].stickers[n]), { left: x + "px", top: y + "px", width: side + "px" }), tilt }));
+  const credit = css(el('<div style="font:600 19px/1.4 var(--round);color:var(--soft);text-align:center;white-space:nowrap">Finder: D-FINE nano (Apache 2.0). Voice: Kokoro-82M. Photos: StockSnap and rawpixel (CC0).</div>', box), { left: "50%", top: "896px", transform: "translateX(-50%)" });
+  const all = [["cat", 0, 60, 40, 330, -6], ["friends", 1, 390, 20, 320, 3], ["husky", 0, 710, 60, 330, 6], ["moto", 0, 26, 640, 250, -5], ["couple", 2, 806, 640, 250, 5]].map(([name, n, x, y, side, tilt]) => ({ node: css(art(box, name, found[name].stickers[n]), { left: x + "px", top: y + "px", width: side + "px" }), tilt }));
   return t => {
     const s = line.close.start;
     all.forEach(({ node, tilt }, n) => css(node, { transform: `rotate(${tilt + Math.sin(t * 1.8 + n) * 1.5}deg) scale(${pop(part(t, s + n * .12, .45))})` }));

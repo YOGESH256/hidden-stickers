@@ -3,8 +3,8 @@
   "speed": 1.04,
   "lines": [
     { "id": "hook",   "gap": 0.35, "say": "You see one photo. It sees the stickers hiding in it." },
-    { "id": "drop",   "gap": 0.25, "say": "This is the real app. I drop in a photo of my friends." },
-    { "id": "sheet",  "gap": 0.30, "say": "A few seconds later, nine stickers. People, and their faces, each one cut out and sized for WhatsApp." },
+    { "id": "drop",   "gap": 0.25, "say": "This is the real app. I drop in a photo of four friends." },
+    { "id": "sheet",  "gap": 0.30, "say": "A few seconds later, eight stickers. People, and their faces, each one cut out and sized for WhatsApp." },
     { "id": "local",  "gap": 0.40, "say": "And the photo never left my device." },
     { "id": "three",  "gap": 0.15, "say": "Three small models do the work." },
     { "id": "find",   "gap": 0.25, "say": "The finder boxes everything worth keeping." },
