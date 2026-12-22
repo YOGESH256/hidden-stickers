@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hidden Stickers: the explainer video, drawn one frame at a time</title>
+<!-- draw(t) puts the whole picture as it is t seconds in. video/render.mjs asks for every frame in turn.
+     The look (paper, pink, tape, white-edged letters) is the app's own, from site/style.css. -->
+<style>
+  :root { --paper: #f4eee2; --dot: #d9cfbb; --ink: #1f1b16; --soft: #6f6558; --line: #e2d8c5; --sheet: #fffdf8;
+          --pink: #ff2e7a; --yellow: #ffd23f; --mint: #1fbf8f; --round: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", sans-serif; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1080px; height: 1080px; overflow: hidden; color: var(--ink); font-family: var(--round);
+         background: var(--paper) radial-gradient(var(--dot) 1.6px, transparent 1.7px) 0 0 / 30px 30px; }
+  .scene { position: absolute; inset: 0; }
+  .abs, .scene > * { position: absolute; }
+  .print { background: #fff; padding: 16px; border-radius: 8px; box-shadow: 0 2px 0 rgb(31 27 22/.1), 0 20px 44px rgb(31 27 22/.22); }
+  .print .in { position: relative; overflow: hidden; border-radius: 3px; }
+  .print .in > img:first-child { display: block; width: 100%; height: 100%; }
+  .tape { position: absolute; top: -18px; left: 50%; width: 170px; height: 40px; margin-left: -85px; background: rgb(255 210 63/.82); transform: rotate(2deg); }
+  .art { position: absolute; filter: drop-shadow(0 3px 2px rgb(31 27 22/.28)) drop-shadow(0 16px 18px rgb(31 27 22/.26)); }
+  .wordmark { font: 800 92px/1 var(--round); letter-spacing: -.02em; color: var(--pink); -webkit-text-stroke: 18px #fff; paint-order: stroke fill; white-space: nowrap;
+              filter: drop-shadow(0 5px 0 rgb(31 27 22/.16)) drop-shadow(0 12px 20px rgb(31 27 22/.18)); }
+  .wordmark b { font-weight: 800; color: var(--ink); }
+  .box { position: absolute; border: 5px solid var(--pink); border-radius: 8px; }
+  .box i { position: absolute; left: -5px; top: -36px; height: 36px; font: 800 24px/36px var(--round); background: var(--pink); color: #fff; padding: 0 12px; border-radius: 8px 8px 8px 0; white-space: nowrap; }
+  #caption { position: absolute; left: 40px; right: 40px; bottom: 34px; height: 116px; display: flex; align-items: center; justify-content: center; text-align: center;
+             font: 800 45px/1.24 var(--round); letter-spacing: -.01em; z-index: 9; text-wrap: balance; }
+  #caption span { color: #a89d8c; } #caption span.on { color: var(--ink); } #caption span.now { color: var(--pink); }
+  .tag { font: 700 26px var(--round); background: var(--sheet); border: 2px solid var(--line); border-radius: 99px; padding: 10px 22px; color: var(--soft); white-space: nowrap; }
+  .tag b { color: var(--mint); }
+  h2 { font: 800 58px/1.1 var(--round); letter-spacing: -.02em; }
+  .window { left: 40px; top: 36px; width: 1000px; height: 876px; overflow: hidden; border-radius: 26px; border: 2px solid var(--line); box-shadow: 0 24px 50px rgb(31 27 22/.18); background: var(--paper); }
+  .window img { position: absolute; left: 0; top: 0; width: 1100px; height: 1000px; transform-origin: 0 0; }
+  .card { background: var(--sheet); border: 2.5px solid var(--line); border-radius: 30px; box-shadow: 0 16px 36px rgb(31 27 22/.1); }
+  .step b { display: block; font: 800 46px var(--round); } .step em { font: 800 26px var(--round); font-style: normal; color: var(--pink); letter-spacing: .06em; }
+  .step p { font: 600 29px/1.3 var(--round); color: var(--soft); margin-top: 6px; }
+  .checks { background: repeating-conic-gradient(#e9e2d4 0 25%, #fffdf8 0 50%) 0 0 / 44px 44px; }
+  .meter { height: 26px; border-radius: 99px; background: var(--line); overflow: hidden; } .meter b { display: block; height: 100%; border-radius: 99px; }
+  .bar { height: 118px; border-radius: 18px; }
+  .dot { position: absolute; width: 50px; height: 50px; border-radius: 50%; }
+</style>
+</head>
+<body>
+<div id="scenes"></div><div id="caption"></div>
+<script src="data.js"></script>
+<script>
+const { timing, film, found } = DATA;
+const line = Object.fromEntries(timing.lines.map(l => [l.id, l]));
+const word = (id, text, nth = 0) => line[id].words.filter(w => w[0].toLowerCase() === text)[nth][1];
+const clamp = v => Math.min(1, Math.max(0, v));
+const part = (t, from, long) => clamp((t - from) / long);
+const smooth = k => k * k * (3 - 2 * k);
+const out = k => 1 - (1 - k) ** 3;
+const pop = k => k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
+const mix = (a, b, k) => a + (b - a) * k;
+const root = document.getElementById("scenes");
+const el = (html, parent) => { const d = document.createElement("div"); d.innerHTML = html.trim(); const n = d.firstChild; parent.append(n); return n; };
+const css = (n, s) => { for (const k in s) n.style[k] = s[k]; return n; };
+const scenes = [];
+/* A scene lives from `from` to `to`; make() builds it once and returns what draws it at time t. */
+function scene(from, to, make) {
+  const box = el('<div class="scene"></div>', root); scenes.push({ from, to, box, draw: make(box) });
+}
+const wordmark = '<div class="wordmark">Hidden <b>Stickers</b></div>';
+/* A photo lying on the table; returns the node and the scale from photo pixels to screen pixels. */
+function print(parent, name, x, y, width, tilt = 0, tape = true) {
+  const r = found[name], k = width / r.width, height = r.height * k;
+  const node = el(`<div class="print" style="left:${x - 16}px;top:${y - 16}px;transform:rotate(${tilt}deg)">${tape ? '<div class="tape"></div>' : ""}<div class="in" style="width:${width}px;height:${height}px"><img src="photos/${name}.jpg"></div></div>`, parent);
+  return { node, in: node.querySelector(".in"), k, r, height };
+}
+const art = (parent, name, s) => el(`<img class="art" src="found/${name}/${s.file}">`, parent);
+const kindName = l => l;
+
+// ---- 1. one photo, and the stickers come out of it
+scene(0, line.drop.start - .12, box => {
+  const p = print(box, "picnic", 90, 178, 900, 0);
+  css(p.node, { transformOrigin: "50% 50%" });
+  const dark = el(`<div class="abs" style="inset:0;background:#1f1b16"></div>`, p.in);
+  const mark = el(wordmark, box); css(mark, { left: "50%", top: "42px" });
+  const ends = [[70, 560, 330, -7], [700, 300, 340, 5], [330, 250, 330, -3], [430, 590, 330, 6]];
+  const st = p.r.stickers.map((s, n) => ({ s, node: art(box, "picnic", s), end: ends[n] }));
+  const go = word("hook", "sees");
+  return t => {
+    css(mark, { transform: `translateX(-50%) rotate(-2deg) scale(${pop(part(t, .1, .5))})` });
+    css(p.node, { transform: `scale(${mix(.9, 1, out(part(t, 0, .6)))})`, opacity: part(t, 0, .25) });
+    css(dark, { opacity: .55 * smooth(part(t, go, .6)) });
+    st.forEach(({ s, node, end }, n) => {
+      const e = out(part(t, go + .1 + n * .22, .8)), [x, y, side] = [90 + s.at[0] * p.k, 178 + s.at[1] * p.k, s.at[2] * p.k];
+      css(node, { left: mix(x, end[0], e) + "px", top: mix(y, end[1], e) - Math.sin(e * Math.PI) * 50 + "px", width: mix(side, end[2], e) + "px",
+                  transform: `rotate(${end[3] * e + Math.sin(t * 2 + n) * 1.2 * e}deg)`, opacity: t < go + .1 + n * .22 ? 0 : 1 });
+    });
+  };
+});
+
+// ---- 2. the real app, filmed at its real speed
+const FILM_AT = word("drop", "drop") - film.dropped + .35;
+scene(line.drop.start - .12, line.three.start - .1, box => {
+  const win = el('<div class="window"></div>', box);
+  const imgs = film.frames.map(([file]) => el(`<img src="film/${file}" style="visibility:hidden">`, win));
+  const tag = el('<div class="tag" style="left:50%;top:850px;z-index:3;transform:translateX(-50%)">Real app, real speed. Models already loaded.</div>', box);
+  let shown = 0;
+  const base = 1000 / 1100, [sx, sy, sw, sh] = film.sheet, [lx, ly, lw, lh] = film.local;
+  const views = { near: [1.5, 0, 24], whole: [base, 0, 0], sheet: [1.52, sx - 26, sy + 4], local: [2, 600, 40] };
+  return t => {
+    let n = 0; while (n + 1 < film.frames.length && film.frames[n + 1][1] <= t - FILM_AT) n++;
+    imgs[shown].style.visibility = "hidden"; imgs[n].style.visibility = "visible"; shown = n;
+    const a = smooth(part(t, word("sheet", "nine") + .55, .9)), b = smooth(part(t, line.local.start - .1, .9));
+    const drift = part(t, word("sheet", "nine") + 1.4, line.local.start - word("sheet", "nine") - 1.4);
+    const far = smooth(part(t, FILM_AT + film.dropped + .9, 1));
+    const at = i => mix(mix(mix(views.near[i], views.whole[i], far), views.sheet[i] + (i === 2 ? smooth(drift) * 215 : 0), a), views.local[i], b);
+    const k = at(0), x = Math.min(at(1), 1100 - 1000 / k), y = Math.min(at(2), Math.max(0, 1000 - 876 / k));
+    css(imgs[n], { transform: `scale(${k}) translate(${-Math.max(0, x)}px,${-Math.max(0, y)}px)` });
+    css(tag, { opacity: part(t, line.drop.start, .3) * (1 - part(t, word("sheet", "nine") + .4, .3)) });
+  };
+});
+
+// ---- 3. three models
+const STEPS = [["1", "Finder", "15.5 MB", "D-FINE nano, taught faces by me"], ["2", "Cutter", "15.7 MB", "a U-Net, trained from scratch"], ["3", "Judge", "9.4 MB", "a small scorer, trained from scratch"]];
+scene(line.three.start - .1, line.find.start - .08, box => {
+  const cards = STEPS.map(([n, name, size, what], i) => css(el(`<div class="card step" style="left:110px;width:860px;height:216px;padding:36px 44px 0 200px"><div class="abs" style="left:44px;top:42px;width:116px;height:128px;border-radius:26px;background:var(--pink);color:#fff;font:800 78px/128px var(--round);text-align:center">${n}</div><b>${name}</b><p>${what}</p><p style="color:var(--ink)">${size}</p></div>`, box), { top: 120 + i * 254 + "px" }));
+  return t => cards.forEach((c, i) => { const k = part(t, line.three.start + i * .3, .45); css(c, { opacity: clamp(k * 3), transform: `translateY(${(1 - out(k)) * 60}px)` }); });
+});
+/* The little 1-2-3 at the top of the next three scenes. */
+function steps(box, on) {
+  const row = el('<div style="left:0;right:0;top:40px;display:flex;justify-content:center;gap:16px"></div>', box);
+  STEPS.forEach(([n, name], i) => el(`<div class="tag" style="font-size:30px;font-weight:800;padding:12px 30px;${i === on ? "background:var(--pink);border-color:var(--pink);color:#fff" : ""}">${n}. ${name}</div>`, row));
+}
+const PX = 80, PY = 176, PW = 920;
+scene(line.find.start - .08, line.cut.start - .08, box => {
+  steps(box, 0);
+  const p = print(box, "picnic", PX, PY, PW, 0);
+  const boxes = p.r.stickers.map(s => { const b = s.box.map(v => v * p.k); return el(`<div class="box" style="left:${b[0]}px;top:${b[1]}px;width:${b[2] - b[0]}px;height:${b[3] - b[1]}px"><i>${s.label}</i></div>`, p.in); });
+  const scan = el('<div class="abs" style="left:0;right:0;height:150px;background:linear-gradient(transparent,rgb(255 46 122/.35) 90%,#ff2e7a)"></div>', p.in);
+  return t => {
+    const k = part(t, line.find.start - .05, .95); css(scan, { top: mix(-150, p.height + 10, k) + "px" });
+    boxes.forEach((b, n) => { const q = part(t, line.find.start + .75 + n * .2, .35); css(b, { opacity: clamp(q * 4), transform: `scale(${mix(1.25, 1, out(q))})` }); });
+  };
+});
+scene(line.cut.start - .08, line.judge.start - .1, box => {
+  steps(box, 1);
+  const p = print(box, "picnic", PX, PY, PW, 0);
+  const fade = el('<div class="abs checks" style="inset:0"></div>', p.in);
+  const st = p.r.stickers.map(s => {
+    const b = s.box.map(v => v * p.k), frame = el(`<div class="box" style="left:${b[0]}px;top:${b[1]}px;width:${b[2] - b[0]}px;height:${b[3] - b[1]}px"></div>`, p.in);
+    return { frame, node: css(el(`<img class="abs" src="found/picnic/${s.file}">`, p.in), { left: s.at[0] * p.k + "px", top: s.at[1] * p.k + "px", width: s.at[2] * p.k + "px" }) };
+  });
+  return t => {
+    const k = smooth(part(t, line.cut.start + .35, 1.1)); css(fade, { clipPath: `inset(0 ${(1 - k) * 100}% 0 0)` });
+    st.forEach(({ frame, node }, n) => {
+      css(node, { clipPath: `inset(0)`, opacity: smooth(part(t, line.cut.start + .3, .3)), transform: `scale(${1 + .05 * Math.sin(Math.PI * part(t, line.cut.start + 1.5 + n * .12, .5))})` });
+      css(frame, { opacity: 1 - part(t, line.cut.start + 1.5, .4) });
+    });
+  };
+});
+scene(line.judge.start - .1, line.own.start - .12, box => {
+  steps(box, 2);
+  const [cat, bench] = found.cat.stickers;
+  const p = print(box, "cat", 405, 158, 270, -2);
+  const row = [[cat, "cat", word("judge", "ninety"), 70, "var(--mint)"], [bench, "bench", word("judge", "thirteen"), 560, "#b3a99b"]].map(([s, name, at, x, colour]) => ({
+    s, at, card: el(`<div class="card" style="left:${x}px;top:478px;width:450px;height:434px"><img class="art" src="found/cat/${s.file}" style="width:290px;left:80px;top:8px">
+      <div class="abs" style="left:32px;top:318px;font:800 38px var(--round)">${name}</div><div class="abs n" style="right:32px;top:296px;font:800 66px var(--round)"></div>
+      <div class="abs meter" style="left:32px;right:32px;bottom:26px"><b style="background:${colour}"></b></div></div>`, box) }));
+  const star = el('<div style="left:350px;top:456px;background:#c98a00;color:#fff;font:800 28px var(--round);padding:8px 18px;border-radius:14px">&#9733; gold</div>', box);
+  return t => {
+    row.forEach(({ s, at, card }, i) => {
+      const a = part(t, line.judge.start + .25 + i * .2, .45), k = out(part(t, at, .7));
+      css(card, { opacity: clamp(a * 3), transform: `translateY(${(1 - out(a)) * 50}px)` });
+      const n = card.querySelector(".n"); n.textContent = Math.round(s.score * 100 * k); n.style.opacity = part(t, at, .1);
+      card.querySelector(".meter b").style.width = s.score * 100 * k + "%";
+    });
+    css(star, { transform: `rotate(5deg) scale(${pop(part(t, row[0].at + .6, .4))})` });
+  };
+});
+
+// ---- 4. how it got there
+scene(line.own.start - .12, line.faces.start - .1, box => {
+  css(el('<h2>Things found, out of 100</h2>', box), { left: "80px", top: "96px" });
+  css(el('<div style="font:600 30px var(--round);color:var(--soft)">Same 500 test photos, the 5 surest boxes of each</div>', box), { left: "82px", top: "176px" });
+  const bars = [["My own finder", "7.9 million numbers", 52, word("own", "about"), 270, "#b3a99b", line.own.start], ["D-FINE nano, open source", "3.8 million numbers", 74, word("dfine", "three"), 580, "var(--pink)", line.dfine.start]].map(([name, size, value, at, y, colour, from]) => ({ value, at, from,
+    node: el(`<div style="left:80px;top:${y}px;width:920px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px"><span style="font:800 42px var(--round)">${name}</span><span style="font:600 28px var(--round);color:var(--soft)">${size}</span></div>
+      <div class="bar" style="background:var(--line);position:relative;overflow:hidden"><div class="bar f" style="background:${colour};width:0"></div></div><div class="n" style="font:800 74px var(--round);position:absolute;top:80px;color:#fff"></div></div>`, box) }));
+  return t => bars.forEach(({ node, value, at, from }) => {
+    const k = out(part(t, at, .8)), a = part(t, from, .35); css(node, { opacity: a, transform: `translateY(${(1 - out(a)) * 30}px)` });
+    node.querySelector(".f").style.width = value * k + "%";
+    css(node.querySelector(".n"), { left: value * k * 9.2 - 122 + "px", opacity: part(t, at + .3, .2) }).textContent = Math.round(value * k);
+  });
+});
+scene(line.faces.start - .1, line.cost.start - .1, box => {
+  css(el('<h2>It knew 80 kinds of thing.</h2>', box), { left: "80px", top: "56px" });
+  const extra = css(el('<h2 style="color:var(--pink)">Now it knows 81.</h2>', box), { left: "80px", top: "124px" });
+  const p = print(box, "group", 128, 246, 824, 0, false), at = word("faces", "faces");
+  const faces = p.r.stickers.filter(s => s.label === "face").sort((a, b) => a.box[0] - b.box[0]).map(s => { const b = s.box.map(v => v * p.k); return el(`<div class="box" style="left:${b[0]}px;top:${b[1]}px;width:${b[2] - b[0]}px;height:${b[3] - b[1]}px"></div>`, p.in); });
+  return t => {
+    css(extra, { opacity: part(t, at - .15, .25), transform: `translateY(${(1 - out(part(t, at - .15, .35))) * 20}px)` });
+    faces.forEach((f, n) => { const q = part(t, at - .1 + n * .1, .3); css(f, { opacity: clamp(q * 4), transform: `scale(${mix(1.4, 1, out(q))})` }); });
+  };
+});
+scene(line.cost.start - .1, line.close.start - .15, box => {
+  css(el('<h2>The cost: about 1.5 in 100</h2>', box), { left: "80px", top: "84px" });
+  css(el('<div style="font:600 30px var(--round);color:var(--soft)">everyday things it no longer finds</div>', box), { left: "82px", top: "160px" });
+  const dots = [];
+  for (let n = 0; n < 100; n++) dots.push(css(el('<div class="dot"></div>', box), { left: 204 + (n % 10) * 69 + "px", top: 232 + Math.floor(n / 10) * 69 + "px" }));
+  const lost = { 34: 1, 71: .5 }, at = word("cost", "misses");
+  return t => dots.forEach((d, n) => {
+    const a = part(t, line.cost.start + n * .006, .25), k = lost[n] ? smooth(part(t, at + (n === 71 ? .35 : 0), .5)) : 0;
+    const gone = lost[n] === .5 ? `linear-gradient(90deg, var(--mint) 50%, transparent 50%)` : "transparent";
+    css(d, { opacity: a, transform: `scale(${pop(a) * (1 + .5 * Math.sin(Math.PI * k))})`, background: k > .5 ? gone : "var(--mint)", border: k > .5 ? "5px solid var(--pink)" : "0" });
+  });
+});
+
+// ---- 5. goodbye
+scene(line.close.start - .15, 1e9, box => {
+  const mark = css(el(wordmark, box), { left: "50%", top: "404px" });
+  const link = css(el('<div style="font:800 46px var(--round);background:var(--pink);color:#fff;padding:20px 40px;border-radius:24px;box-shadow:0 7px 0 #c4185a;white-space:nowrap">hidden-stickers.pages.dev</div>', box), { left: "50%", top: "548px" });
+  const facts = css(el('<div class="tag" style="font-size:28px"><b>&#9679;</b> 3 models, 41 MB, nothing uploaded</div>', box), { left: "50%", top: "672px" });
+  const credit = css(el('<div style="font:600 19px/1.4 var(--round);color:var(--soft);text-align:center;white-space:nowrap">Finder: D-FINE nano (Apache 2.0). Voice: Kokoro-82M. Photos: my own, StockSnap and rawpixel (CC0).</div>', box), { left: "50%", top: "896px", transform: "translateX(-50%)" });
+  const all = [["cat", 0, 60, 40, 330, -6], ["group", 0, 390, 20, 320, 3], ["husky", 0, 710, 60, 330, 6], ["moto", 0, 26, 640, 250, -5], ["couple", 2, 806, 640, 250, 5]].map(([name, n, x, y, side, tilt]) => ({ node: css(art(box, name, found[name].stickers[n]), { left: x + "px", top: y + "px", width: side + "px" }), tilt }));
+  return t => {
+    const s = line.close.start;
+    all.forEach(({ node, tilt }, n) => css(node, { transform: `rotate(${tilt + Math.sin(t * 1.8 + n) * 1.5}deg) scale(${pop(part(t, s + n * .12, .45))})` }));
+    css(mark, { transform: `translateX(-50%) rotate(-2deg) scale(${pop(part(t, s - .1, .45))})` });
+    css(facts, { transform: "translateX(-50%)", opacity: part(t, s + .5, .4) });
+    const k = part(t, word("close", "try") - .1, .5); css(link, { transform: `translateX(-50%) scale(${pop(k) * (1 + .03 * Math.sin(t * 5) * (k >= 1))})` });
+    css(credit, { opacity: part(t, line.close.end, .5) });
+  };
+});
+
+// ---- the words, lit up as they are said
+const captions = timing.lines.flatMap(l => {
+  const words = l.say.split(/\s+/);
+  if (words.length !== l.words.length) throw new Error("word count differs in line " + l.id);
+  const parts = []; let now = [];
+  words.forEach((w, n) => {
+    now.push({ text: w, at: l.words[n][1] });
+    const length = now.map(x => x.text).join(" ").length, left = words.slice(n + 1).join(" ").length;
+    if (/[.?!:]$/.test(w) && length > 12 || /,$/.test(w) && length > 15 || length > 40 && left > 12) { parts.push(now); now = []; }
+  });
+  if (now.length) parts.push(now);
+  return parts.map((p, n) => ({ words: p, from: n ? p[0].at - .06 : l.start - .05, to: n + 1 < parts.length ? parts[n + 1][0].at - .06 : l.end + .22 }));
+});
+captions.forEach((c, n) => { if (captions[n + 1]) c.to = Math.min(c.to, captions[n + 1].from); });
+const caption = document.getElementById("caption");
+
+window.draw = t => {
+  for (const s of scenes) {
+    const on = t >= s.from && t < s.to; s.box.style.display = on ? "" : "none";
+    if (on) { s.draw(t); if (s.from > 0) css(s.box, { opacity: mix(.0, 1, part(t, s.from, .16)) }); }
+  }
+  const c = captions.find(c => t >= c.from && t < c.to);
+  caption.innerHTML = c ? "<div>" + c.words.map((w, n) => `<span class="${t < w.at - .03 ? "" : n + 1 < c.words.length && t >= c.words[n + 1].at - .03 ? "on" : "now"}">${w.text}</span>`).join(" ") + "</div>" : "";
+};
+/* When a sound belongs with the picture: read by video/render.mjs. */
+window.sounds = [
+  ...[0, 1, 2, 3].map(n => ["pop", word("hook", "sees") + .15 + n * .22]),
+  ["tap", FILM_AT + film.dropped], ["pop", FILM_AT + film.finished + .1], ["pop", FILM_AT + film.finished + .3], ["pop", FILM_AT + film.finished + .5],
+  ...[0, 1, 2].map(n => ["tap", line.three.start + n * .3 + .1]),
+  ...[0, 1, 2, 3].map(n => ["tap", line.find.start + .8 + n * .2]),
+  ["pop", word("judge", "ninety") + .75], ...[0, 1, 2, 3, 4].map(n => ["pop", line.close.start + n * .12 + .05]),
+];
+window.ready = Promise.all([...document.images].map(i => i.decode())).then(() => document.fonts.ready).then(() => true);
+</script>
+</body>
+</html>
